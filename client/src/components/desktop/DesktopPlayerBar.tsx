@@ -17,6 +17,7 @@ import {
   VolumeX,
   PanelRight,
   Maximize2,
+  Minimize2,
   CheckCircle2,
   PlusCircle
 } from 'lucide-react';
@@ -113,16 +114,6 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
     } else {
       onVolumeChange(prevVol || 80);
     }
-  };
-
-  const toggleFullscreen = () => {
-    try {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.();
-      } else {
-        document.exitFullscreen?.();
-      }
-    } catch {}
   };
 
   const liked = currentSong ? isLiked(currentSong.videoId) : false;
@@ -367,11 +358,14 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
 
         <button
           type="button"
-          onClick={toggleFullscreen}
-          className="p-1 hover:text-white transition-colors cursor-pointer"
-          title="Full screen"
+          onClick={onToggleCenterLyrics}
+          disabled={!currentSong}
+          className={`p-1 transition-colors cursor-pointer disabled:opacity-40 ${
+            showCenterLyrics ? 'text-[#1ed760]' : 'hover:text-white'
+          }`}
+          title={showCenterLyrics ? 'Minimize now playing' : 'Maximize now playing & lyrics'}
         >
-          <Maximize2 size={16} />
+          {showCenterLyrics ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
       </div>
     </footer>

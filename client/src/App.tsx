@@ -2119,16 +2119,6 @@ function MainApp() {
               >
                 {tabPanesContent}
               </main>
-
-              {showDesktopCenterLyrics && currentSong && (
-                <DesktopCenterLyrics
-                  song={currentSong}
-                  isPlaying={isPlaying}
-                  duration={duration}
-                  onSeek={onSeekStable}
-                  onClose={() => setShowDesktopCenterLyrics(false)}
-                />
-              )}
             </div>
 
             {/* Right "Now Playing & Lyrics" Panel */}
@@ -2145,6 +2135,16 @@ function MainApp() {
               />
             )}
           </div>
+
+          {showDesktopCenterLyrics && currentSong && (
+            <DesktopCenterLyrics
+              song={currentSong}
+              isPlaying={isPlaying}
+              duration={duration}
+              onSeek={onSeekStable}
+              onClose={() => setShowDesktopCenterLyrics(false)}
+            />
+          )}
 
           <DesktopPlayerBar
             currentSong={currentSong}

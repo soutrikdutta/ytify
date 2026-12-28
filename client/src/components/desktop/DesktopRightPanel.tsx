@@ -10,7 +10,8 @@ import {
   X,
   Music2,
   Play,
-  Maximize2
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 
 interface DesktopRightPanelProps {
@@ -168,7 +169,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
             className="mx-4 mt-2 rounded-2xl p-4 relative overflow-hidden group border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-2xl"
             style={{ backgroundColor: lyricsCardColor }}
           >
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center justify-between mb-1.5">
               <span className="text-[15px] font-bold text-white">Lyrics preview</span>
               {currentSong && (
                 <button
@@ -183,7 +184,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
               )}
             </div>
 
-            <div className="h-44 overflow-hidden relative">
+            <div className="h-44 overflow-hidden relative pt-0">
               <LyricsView
                 videoId={activeSong.videoId}
                 title={activeSong.name}
@@ -244,44 +245,132 @@ export const DesktopCenterLyrics: React.FC<{
   onClose: () => void;
 }> = ({ song, isPlaying, duration, onSeek, onClose }) => {
   const currentTime = usePlaybackTime();
+  const { isLiked, toggleLike } = useAuth();
+  const [accentRgb, setAccentRgb] = useState('72, 24, 38');
+
   const artistName =
     typeof song.artist === 'string'
       ? song.artist
       : song.artist?.name || song.artists?.map((a) => a.name).join(', ') || 'Artist';
 
+  useEffect(() => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = getHighResThumbnail(song);
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 16;
+        canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 16, 16);
+        const data = ctx.getImageData(0, 0, 16, 16).data;
+        let r = 0, g = 0, b = 0, count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          if (lum > 24 && lum < 220) {
+            r += data[i];
+            g += data[i + 1];
+            b += data[i + 2];
+            count++;
+          }
+        }
+        if (count > 0) {
+          setAccentRgb(
+            `${Math.max(28, Math.round((r / count) * 0.6))}, ${Math.max(20, Math.round((g / count) * 0.55))}, ${Math.max(32, Math.round((b / count) * 0.65))}`
+          );
+        }
+      } catch {}
+    };
+  }, [song.videoId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const liked = isLiked(song.videoId);
+
   return (
     <div
-      className="absolute inset-0 z-30 rounded-[8px] flex flex-col overflow-hidden"
+      className="fixed inset-x-2 top-2 bottom-[102px] z-[60] rounded-3xl flex flex-col overflow-hidden border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_28px_80px_rgba(0,0,0,0.72)] backdrop-blur-3xl animate-in fade-in zoom-in-95 duration-200"
       style={{
-        background:
-          'linear-gradient(180deg, rgba(110, 20, 28, 0.96) 0%, rgba(42, 12, 18, 0.98) 70%, #121212 100%)'
+        background: `radial-gradient(75% 65% at 22% 30%, rgba(${accentRgb}, 0.92), transparent 72%), linear-gradient(180deg, rgba(${accentRgb}, 0.86) 0%, rgba(12, 13, 18, 0.95) 100%)`
       }}
     >
-      <div className="px-6 pt-4 pb-2 flex items-center justify-between flex-shrink-0">
-        <div>
-          <p className="text-sm font-bold text-white">{song.name}</p>
-          <p className="text-xs text-white/70">{artistName}</p>
-        </div>
+      {/* Header */}
+      <div className="px-7 pt-5 pb-3 flex items-center justify-between flex-shrink-0">
+        <span className="text-xs uppercase tracking-[0.18em] font-bold text-white/60">
+          Now Playing
+        </span>
         <button
           type="button"
           onClick={onClose}
-          className="w-9 h-9 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center transition-colors cursor-pointer"
-          title="Close lyrics"
+          className="ytify-glass-pill w-9 h-9 rounded-full text-white/85 hover:text-white flex items-center justify-center transition-all cursor-pointer"
+          title="Minimize player"
         >
-          <X size={18} />
+          <Minimize2 size={17} />
         </button>
       </div>
-      <div className="flex-1 min-h-0 px-6 pb-6">
-        <LyricsView
-          videoId={song.videoId}
-          title={song.name}
-          artist={artistName}
-          duration={duration || 180}
-          currentTime={currentTime}
-          isPlaying={isPlaying}
-          onSeek={onSeek}
-          className="h-full"
-        />
+
+      {/* Side-by-side Artwork + Live Synced Lyrics */}
+      <div className="flex-1 min-h-0 px-7 pb-7 grid grid-cols-1 md:grid-cols-[minmax(260px,380px)_1fr] gap-8 lg:gap-12 items-center overflow-hidden">
+        {/* Left: Artwork + Title + Artist + Like */}
+        <div className="flex flex-col items-center md:items-start justify-center min-w-0">
+          <div className="w-full max-w-[340px] aspect-square rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.58)] border border-white/15 bg-black/30">
+            <img
+              src={getHighResThumbnail(song)}
+              alt={song.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+
+          <div className="mt-5 w-full max-w-[340px] flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-2xl font-black text-white leading-tight line-clamp-2">
+                {song.name}
+              </h2>
+              <p className="text-sm font-medium text-white/70 truncate mt-1">
+                {artistName}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => toggleLike(song)}
+              className="flex-shrink-0 transition-transform active:scale-90 cursor-pointer"
+              title={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
+            >
+              {liked ? (
+                <CheckCircle2 size={26} className="text-black fill-[#1ed760]" />
+              ) : (
+                <PlusCircle size={25} className="text-white/70 hover:text-white" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Lyrics glass card */}
+        <div className="h-full min-h-0 flex flex-col rounded-3xl bg-black/22 border border-white/12 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] overflow-hidden">
+          <div className="flex items-center justify-between mb-2 flex-shrink-0">
+            <span className="text-sm font-bold text-white/85">Lyrics</span>
+          </div>
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <LyricsView
+              videoId={song.videoId}
+              title={song.name}
+              artist={artistName}
+              duration={duration || 180}
+              currentTime={currentTime}
+              isPlaying={isPlaying}
+              onSeek={onSeek}
+              className="h-full"
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

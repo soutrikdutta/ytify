@@ -2000,3 +2000,17 @@ html[data-theme="light"] .sp-mini-player {
   width: 178px;
 }
 
+/* Remove excessive top gap/fade in desktop lyrics preview & compact mode */
+.ytify-desktop-shell .lyrics-preview .lyrics-scroll,
+.lyrics-scroll-compact {
+  padding-top: 0 !important;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%) !important;
+  mask-image: linear-gradient(180deg, #000 0%, #000 78%, transparent 100%) !important;
+}
+
+.ytify-desktop-shell .lyrics-preview .lyrics-synced,
+.ytify-desktop-shell .lyrics-preview .lyrics-plain {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
