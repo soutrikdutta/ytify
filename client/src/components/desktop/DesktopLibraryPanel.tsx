@@ -6,11 +6,8 @@ import {
   Plus,
   Heart,
   Bookmark,
-  Search,
-  List,
   Volume2,
   Pin,
-  Maximize2,
   FolderPlus,
   Link as LinkIcon,
   X,
@@ -39,7 +36,6 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
   onToggleCollapse,
   selectedCollection,
   onSelectCollection,
-  onOpenFullLibrary,
   currentSong,
   isPlaying,
   onPlaySong
@@ -48,9 +44,8 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
   const ownerName = user?.name ? user.name.split(' ')[0] : 'You';
 
   const [libFilter, setLibFilter] = useState<'all' | 'playlists' | 'singles' | 'downloads'>('all');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [filterText, setFilterText] = useState('');
-  const [sortBy, setSortBy] = useState<'recents' | 'az'>('recents');
+  const [filterText] = useState('');
+  const [sortBy] = useState<'recents' | 'az'>('recents');
 
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const plusMenuRef = useRef<HTMLDivElement>(null);
@@ -194,9 +189,9 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
   return (
     <>
       <aside
-        className={`${
+        className={`ytify-glass-panel ${
           isCollapsed ? 'w-[72px]' : 'w-[280px] xl:w-[340px]'
-        } flex-shrink-0 rounded-[8px] bg-[#121212] flex flex-col overflow-hidden select-none transition-[width] duration-200`}
+        } flex-shrink-0 rounded-2xl flex flex-col overflow-hidden select-none transition-[width] duration-200`}
       >
         {isCollapsed ? (
           /* COLLAPSED ICON RAIL (Screenshot 2) */
@@ -352,23 +347,23 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setPlusMenuOpen((v) => !v)}
-                    className="w-8 h-8 rounded-full bg-[#1f1f1f] hover:bg-[#2a2a2a] text-[#b3b3b3] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                    className="ytify-glass-pill w-8 h-8 rounded-full text-white/75 hover:text-white flex items-center justify-center transition-all cursor-pointer"
                     title="Create playlist or import"
                   >
                     <Plus size={18} />
                   </button>
 
                   {plusMenuOpen && (
-                    <div className="absolute right-0 top-10 w-56 rounded-lg bg-[#282828] border border-white/10 shadow-2xl py-1.5 z-50 text-[13px] text-white">
+                    <div className="ytify-glass-menu absolute right-0 top-10 w-56 rounded-2xl py-1.5 z-50 text-[13px] text-white">
                       <button
                         type="button"
                         onClick={() => {
                           setPlusMenuOpen(false);
                           setShowCreateModal(true);
                         }}
-                        className="w-full px-3.5 py-2.5 text-left hover:bg-[#3e3e3e] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
                       >
-                        <FolderPlus size={16} className="text-[#b3b3b3]" />
+                        <FolderPlus size={16} className="text-white/75" />
                         <span>Create a new playlist</span>
                       </button>
                       <button
@@ -377,7 +372,7 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
                           setPlusMenuOpen(false);
                           setShowImportModal(true);
                         }}
-                        className="w-full px-3.5 py-2.5 text-left hover:bg-[#3e3e3e] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
                       >
                         <LinkIcon size={16} className="text-[#1ed760]" />
                         <span>Import Spotify / YT playlist</span>
@@ -385,25 +380,16 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
                     </div>
                   )}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={onOpenFullLibrary}
-                  className="w-8 h-8 rounded-full hover:bg-[#1f1f1f] text-[#b3b3b3] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                  title="Open full library manager"
-                >
-                  <Maximize2 size={15} />
-                </button>
               </div>
             </div>
 
             {/* Filter Pills */}
-            <div className="px-3.5 py-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="px-3.5 py-1.5 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
               {libFilter !== 'all' && (
                 <button
                   type="button"
                   onClick={() => setLibFilter('all')}
-                  className="w-7 h-7 rounded-full bg-[#232323] hover:bg-[#2e2e2e] text-white flex items-center justify-center flex-shrink-0 cursor-pointer"
+                  className="ytify-glass-pill w-7 h-7 rounded-full text-white flex items-center justify-center flex-shrink-0 cursor-pointer"
                   title="Clear filter"
                 >
                   <X size={14} />
@@ -422,62 +408,16 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
                     key={pill.id}
                     type="button"
                     onClick={() => setLibFilter(active ? 'all' : pill.id)}
-                    className={`px-3 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-all cursor-pointer ${
                       active
-                        ? 'bg-white text-black font-semibold'
-                        : 'bg-[#232323] hover:bg-[#2c2c2c] text-white'
+                        ? 'bg-white text-black font-semibold shadow-sm'
+                        : 'ytify-glass-pill text-white/90 hover:text-white'
                     }`}
                   >
                     {pill.label}
                   </button>
                 );
               })}
-            </div>
-
-            {/* Search & Sort Row */}
-            <div className="px-3.5 py-1.5 flex items-center justify-between gap-2 text-[#b3b3b3]">
-              {searchOpen ? (
-                <div className="flex items-center gap-1.5 bg-[#242424] rounded-md px-2 py-1 flex-1">
-                  <Search size={14} className="text-[#b3b3b3] flex-shrink-0" />
-                  <input
-                    autoFocus
-                    type="text"
-                    value={filterText}
-                    onChange={(e) => setFilterText(e.target.value)}
-                    placeholder="Search in Your Library"
-                    className="bg-transparent text-xs text-white placeholder:text-[#b3b3b3] outline-none flex-1 min-w-0"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterText('');
-                      setSearchOpen(false);
-                    }}
-                    className="text-[#b3b3b3] hover:text-white cursor-pointer"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(true)}
-                  className="w-8 h-8 rounded-full hover:bg-[#1f1f1f] flex items-center justify-center text-[#b3b3b3] hover:text-white transition-colors cursor-pointer"
-                  title="Search in Your Library"
-                >
-                  <Search size={16} />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setSortBy((s) => (s === 'recents' ? 'az' : 'recents'))}
-                className="flex items-center gap-1.5 text-xs font-medium text-[#b3b3b3] hover:text-white transition-colors cursor-pointer px-1.5 py-1"
-                title="Change sort order"
-              >
-                <span>{sortBy === 'recents' ? 'Recents' : 'Alphabetical'}</span>
-                <List size={15} />
-              </button>
             </div>
 
             {/* Library Items List */}

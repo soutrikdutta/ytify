@@ -12,7 +12,6 @@ import {
   Repeat,
   Mic2,
   ListMusic,
-  Headphones,
   Volume2,
   Volume1,
   VolumeX,
@@ -129,7 +128,7 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
   const liked = currentSong ? isLiked(currentSong.videoId) : false;
 
   return (
-    <footer className="h-[86px] px-4 bg-[#000000] flex items-center justify-between gap-4 flex-shrink-0 select-none z-40">
+    <footer className="ytify-glass-bar ytify-glass-player h-[86px] px-5 flex items-center justify-between gap-4 flex-shrink-0 select-none z-40 mx-2 mb-2 rounded-2xl">
       {/* Left: Currently playing track info */}
       <div className="flex items-center gap-3.5 w-[30%] min-w-[200px]">
         {currentSong ? (
@@ -316,10 +315,6 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
         >
           <ListMusic size={17} />
         </button>
-
-        <span className="p-1 text-[#b3b3b3]" title="Connected Audio Output">
-          <Headphones size={17} />
-        </span>
 
         <div className="flex items-center gap-2 group/vol">
           <button

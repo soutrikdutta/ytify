@@ -87,7 +87,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
     .slice(0, 4);
 
   return (
-    <aside className="hidden lg:flex flex-col w-[290px] xl:w-[335px] flex-shrink-0 rounded-[8px] bg-[#121212] overflow-y-auto select-none">
+    <aside className="ytify-glass-panel hidden lg:flex flex-col w-[290px] xl:w-[335px] flex-shrink-0 rounded-2xl overflow-y-auto select-none">
       {!activeSong ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 text-[#b3b3b3]">
           <div className="w-14 h-14 rounded-full bg-[#1f1f1f] flex items-center justify-center mb-3 text-white/60">
@@ -101,7 +101,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
       ) : (
         <div className="flex flex-col pb-5">
           {/* Sticky Top Header */}
-          <div className="sticky top-0 z-20 bg-[#121212]/95 backdrop-blur-md px-4 pt-3.5 pb-3 flex items-center justify-between gap-2">
+          <div className="sticky top-0 z-20 bg-black/25 backdrop-blur-xl px-4 pt-3.5 pb-3 flex items-center justify-between gap-2 border-b border-white/[0.06]">
             <span className="text-[15px] font-bold text-white truncate">
               {activeSong.name}
             </span>
@@ -165,7 +165,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
 
           {/* Lyrics Preview Card (uses existing LyricsView engine) */}
           <div
-            className="mx-4 mt-2 rounded-[12px] p-4 relative overflow-hidden group"
+            className="mx-4 mt-2 rounded-2xl p-4 relative overflow-hidden group border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-2xl"
             style={{ backgroundColor: lyricsCardColor }}
           >
             <div className="flex items-center justify-between mb-2">
@@ -200,7 +200,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
 
           {/* Next in Queue Card */}
           {upNext.length > 0 && (
-            <div className="mx-4 mt-3.5 rounded-[12px] bg-[#1f1f1f] p-3.5">
+            <div className="ytify-glass-card mx-4 mt-3.5 rounded-2xl p-3.5">
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-[14px] font-bold text-white">Next in queue</span>
               </div>
