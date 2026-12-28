@@ -605,18 +605,14 @@ function MainApp() {
     durationRef.current = duration;
   }, [duration]);
   const [volume, setVolume] = useState(100);
-  const getPreferredYtQuality = () => {
-    if (isDataSaver()) return 'small';
-    return getMusicSource() === 'ytmusic' ? 'hd1080' : 'hd720';
-  };
+  const getPreferredYtQuality = () => 'small';
   const enforceHighAudioQuality = (player: any) => {
-    if (!player || isDataSaver()) return;
-    const q = getPreferredYtQuality();
+    if (!player) return;
     try {
-      player.setPlaybackQualityRange?.(q, 'hd1080');
+      player.setPlaybackQualityRange?.('small', 'small');
     } catch {}
     try {
-      player.setPlaybackQuality?.(q);
+      player.setPlaybackQuality?.('small');
     } catch {}
   };
   const [queue, setQueue] = useState<Song[]>([]);
@@ -959,7 +955,7 @@ function MainApp() {
             modestbranding: 1,
             playsinline: 1,
             rel: 0,
-            vq: 'hd1080',
+            vq: 'small',
             enablejsapi: 1,
             origin: window.location.origin,
             widget_referrer: window.location.href
@@ -997,14 +993,11 @@ function MainApp() {
             },
             onStateChange: (event: any) => {
               // States: -1 (unstarted), 1 (playing), 2 (paused), 3 (buffering), 5 (cued)
-              if (event.data === 1 || event.data === 3 || event.data === 5 || event.data === -1) {
+              if (event.data === 5) {
                 try {
                   enforceHighAudioQuality(ytPlayerRef.current);
                   ytPlayerRef.current?.unMute?.();
                   ytPlayerRef.current?.setVolume?.(volume || 100);
-                  if (ytPlayerRef.current?.isMuted && ytPlayerRef.current.isMuted()) {
-                    ytPlayerRef.current.unMute();
-                  }
                 } catch (e) {}
               }
               if (event.data === 1) {
