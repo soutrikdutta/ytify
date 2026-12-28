@@ -28,7 +28,7 @@ const MemoLibrary = memo(Library);
 const MemoBottomNav = memo(BottomNav);
 const MemoTopBar = memo(TopBar);
 const MemoPlayer = memo(Player);
-import { apiUrl, isAndroidApp, isDataSaver } from './api';
+import { apiUrl, isAndroidApp } from './api';
 import { getMusicSource } from './utils/musicSource';
 import { getOfflineTrackAudio } from './utils/offlineAudioCache';
 import { filterCleanSongs, extractUserTasteArtists } from './utils/musicFilter';
