@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { usePWA } from '../context/PWAContext';
 import { isAndroidApp } from '../api';
 import {
   Headphones,
@@ -8,7 +9,8 @@ import {
   Smartphone,
   MonitorDown,
   ArrowRight,
-  CheckCircle2
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import { LoginTransition } from './LoginTransition';
 import { AuthModal } from './AuthModal';
@@ -17,54 +19,27 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 export const LandingPage: React.FC = () => {
   const { signInWithGoogle } = useAuth();
+  const { promptInstall, showInstallGuide, setShowInstallGuide } = usePWA();
   const isApk = isAndroidApp();
   const [isAuthorizing, setIsAuthorizing] = useState(false);
   const [showTransition, setShowTransition] = useState(false);
   const [transitionStatus, setTransitionStatus] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
   useEffect(() => {
     const handleNativeCancel = () => {
       setIsAuthorizing(false);
       setShowTransition(false);
     };
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
     window.addEventListener('ytify_native_google_cancel', handleNativeCancel);
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     return () => {
       window.removeEventListener('ytify_native_google_cancel', handleNativeCancel);
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     };
   }, []);
 
-  const handleDownloadForWindows = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      try {
-        await deferredPrompt.userChoice;
-      } finally {
-        setDeferredPrompt(null);
-      }
-      return;
-    }
-
-    // Fallback: download a Windows .url desktop shortcut pointing to the web app
-    const appUrl = window.location.origin || 'https://soutrik-ytify.vercel.app';
-    const shortcutContent = `[InternetShortcut]\r\nURL=${appUrl}\r\n`;
-    const blob = new Blob([shortcutContent], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'Ytify.url';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const handleAddToDesktop = async () => {
+    await promptInstall();
   };
 
   const handleGoogleSignIn = async () => {
@@ -205,21 +180,6 @@ export const LandingPage: React.FC = () => {
                   Ytify
                 </span>
               </a>
-
-              <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-white/65">
-                <a href="#features" className="hover:text-white transition-colors">Features</a>
-              </nav>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isAuthorizing}
-                  className="hidden md:inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-2 text-[13px] font-semibold text-white transition-colors cursor-pointer"
-                >
-                  <span>Sign in</span>
-                </button>
-              </div>
             </div>
           </header>
 
@@ -255,10 +215,10 @@ export const LandingPage: React.FC = () => {
                   <ArrowRight size={15} className="ml-0.5 opacity-70" />
                 </button>
 
-                {/* Desktop only: Download for Windows (installs PWA or downloads shortcut) */}
+                {/* Desktop only: Add to Desktop (triggers browser shortcut/install prompt) */}
                 <button
                   type="button"
-                  onClick={handleDownloadForWindows}
+                  onClick={handleAddToDesktop}
                   style={{
                     background: 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 100%)',
                     backdropFilter: 'blur(24px) saturate(180%)',
@@ -268,7 +228,7 @@ export const LandingPage: React.FC = () => {
                   className="hidden md:flex w-full sm:w-auto h-12 px-7 rounded-full border border-white/35 hover:border-white/50 text-white text-[14px] font-semibold items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
                 >
                   <MonitorDown size={16} />
-                  <span>Download for Windows</span>
+                  <span>Add to Desktop</span>
                 </button>
 
                 {/* Mobile only: iOS clear white liquid glass Download APK button */}
@@ -370,6 +330,51 @@ export const LandingPage: React.FC = () => {
       )}
 
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+
+      {showInstallGuide && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowInstallGuide(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-[#181818] border border-white/15 p-6 text-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-lg font-bold">Add Ytify to Desktop</h3>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuide(false)}
+                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-sm text-white/70 leading-relaxed mb-4">
+              Your browser blocks websites from opening the shortcut popup directly. To create the desktop shortcut:
+            </p>
+            <ol className="space-y-2.5 text-sm text-white/90 list-decimal list-inside mb-5">
+              <li>
+                Open your browser menu (<span className="font-semibold">⋮</span> or <span className="font-semibold">≡</span>) at the top right.
+              </li>
+              <li>
+                Go to <span className="font-semibold">Save and share</span> → <span className="font-semibold">Create shortcut…</span> (or <span className="font-semibold">Install Ytify</span>).
+              </li>
+              <li>
+                Click <span className="font-semibold">Create</span> to pin Ytify to your desktop.
+              </li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => setShowInstallGuide(false)}
+              className="w-full h-10 rounded-full bg-white hover:bg-neutral-200 text-black text-sm font-bold transition-colors cursor-pointer"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 };
