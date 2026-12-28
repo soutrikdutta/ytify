@@ -1878,112 +1878,502 @@ html[data-theme="light"] .sp-mini-player {
 }
 
 /* ============================================================
-   DESKTOP 3-PANE SHELL — iOS LIQUID GLASS STYLING
+   DESKTOP 3-PANE SHELL — TRANSPARENT DARK LIQUID GLASS & RICH ANIMATIONS
+   (Strictly scoped to desktop shell & portaled desktop menus)
    ============================================================ */
 .ytify-desktop-shell {
-  background:
-    radial-gradient(60% 45% at 18% -5%, rgba(30, 215, 96, 0.16), transparent 65%),
-    radial-gradient(55% 45% at 88% 8%, rgba(88, 72, 196, 0.22), transparent 62%),
-    radial-gradient(60% 50% at 50% 105%, rgba(16, 110, 120, 0.16), transparent 65%),
-    #050608;
+  background: #030407;
+  isolation: isolate;
 }
 
-.ytify-glass-bar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+/* Living Multi-Orb Ambient Aurora Stage refracting through transparent glass */
+.dt-ambient-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
-.ytify-glass-player {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    0 16px 40px rgba(0, 0, 0, 0.52);
+.dt-aurora-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+  will-change: transform, opacity;
+  opacity: 0.55;
+  transition: opacity 0.8s ease;
 }
 
+.ytify-desktop-shell[data-playing="true"] .dt-aurora-orb {
+  opacity: 0.78;
+}
+
+.dt-orb-1 {
+  width: 560px;
+  height: 560px;
+  top: -140px;
+  left: -80px;
+  background: radial-gradient(circle, rgba(30, 215, 96, 0.34) 0%, rgba(16, 140, 88, 0.08) 65%, transparent 100%);
+  animation: dtAurora1 18s ease-in-out infinite alternate;
+}
+
+.dt-orb-2 {
+  width: 640px;
+  height: 640px;
+  top: -160px;
+  right: 8%;
+  background: radial-gradient(circle, rgba(92, 68, 228, 0.34) 0%, rgba(56, 120, 240, 0.1) 65%, transparent 100%);
+  animation: dtAurora2 22s ease-in-out infinite alternate;
+}
+
+.dt-orb-3 {
+  width: 580px;
+  height: 580px;
+  bottom: -180px;
+  left: 34%;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.24) 0%, rgba(30, 215, 96, 0.1) 62%, transparent 100%);
+  animation: dtAurora3 20s ease-in-out infinite alternate;
+}
+
+@keyframes dtAurora1 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(120px, 80px, 0) scale(1.16); }
+  100% { transform: translate3d(40px, 170px, 0) scale(0.94); }
+}
+
+@keyframes dtAurora2 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-140px, 110px, 0) scale(1.18); }
+  100% { transform: translate3d(-60px, 40px, 0) scale(0.92); }
+}
+
+@keyframes dtAurora3 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(110px, -95px, 0) scale(1.2); }
+  100% { transform: translate3d(-110px, -45px, 0) scale(0.95); }
+}
+
+/* True Ultra-Transparent Dark Crystal Glass (Zero chalky whitish wash!) */
 .ytify-glass-panel {
-  background: linear-gradient(180deg, rgba(28, 30, 36, 0.62) 0%, rgba(16, 17, 22, 0.72) 100%);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  position: relative;
+  z-index: 10;
+  background: linear-gradient(165deg, rgba(10, 13, 19, 0.36) 0%, rgba(6, 8, 13, 0.48) 100%);
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.055);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-    0 18px 46px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 20px 50px rgba(0, 0, 0, 0.48);
 }
 
 .ytify-glass-pill {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 8px 20px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 22px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.24s ease,
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
 }
 
 .ytify-glass-pill:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.045) 100%);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 26px rgba(0, 0, 0, 0.36);
 }
 
-.ytify-glass-menu {
-  background: linear-gradient(180deg, rgba(38, 40, 48, 0.84) 0%, rgba(22, 23, 28, 0.90) 100%);
-  backdrop-filter: blur(32px) saturate(190%);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+.dt-search-pill:focus-within {
+  border-color: rgba(30, 215, 96, 0.48) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 20px 50px rgba(0, 0, 0, 0.6);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 3px rgba(30, 215, 96, 0.14),
+    0 12px 30px rgba(0, 0, 0, 0.42) !important;
+  transform: translateY(-1px);
+}
+
+/* Portaled Floating Menus: Full Backdrop Blur + Zero Text Bleed/Overlap */
+.ytify-glass-menu {
+  background: linear-gradient(165deg, rgba(14, 17, 24, 0.84) 0%, rgba(8, 10, 15, 0.90) 100%);
+  backdrop-filter: blur(44px) saturate(200%);
+  -webkit-backdrop-filter: blur(44px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 24px 60px rgba(0, 0, 0, 0.78);
+}
+
+.dt-menu-pop {
+  transform-origin: top left;
+  animation: dtMenuSpring 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dtMenuSpring {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.dt-menu-item {
+  position: relative;
+  transition: background 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+.dt-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  padding-left: 1.15rem;
 }
 
 .ytify-glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 100%);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.018) 100%);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 .ytify-desktop-center-scroll {
   background:
-    linear-gradient(180deg, rgba(72, 54, 152, 0.32) 0px, rgba(30, 24, 62, 0.10) 180px, transparent 340px);
+    linear-gradient(180deg, rgba(72, 54, 160, 0.20) 0px, rgba(20, 18, 44, 0.06) 170px, transparent 320px);
 }
 
+/* ============================================================
+   DESKTOP CHOREOGRAPHED ENTRANCES & MICRO-INTERACTIONS
+   ============================================================ */
+.dt-topbar-enter {
+  position: relative;
+  z-index: 30;
+  animation: dtSlideDown 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dt-left-panel-enter {
+  animation: dtSlideRight 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.dt-center-panel-enter {
+  animation: dtCenterRise 0.66s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.dt-right-panel-enter {
+  animation: dtSlideLeft 0.64s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.dt-player-enter {
+  animation: dtSlideUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+@keyframes dtSlideDown {
+  from { opacity: 0; transform: translate3d(0, -18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes dtSlideUp {
+  from { opacity: 0; transform: translate3d(0, 22px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes dtSlideRight {
+  from { opacity: 0; transform: translate3d(-24px, 0, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes dtSlideLeft {
+  from { opacity: 0; transform: translate3d(24px, 0, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes dtCenterRise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.988); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.dt-icon-btn {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, color 0.2s ease;
+}
+
+.dt-icon-btn:hover {
+  transform: translateY(-1px) scale(1.08);
+}
+
+.dt-icon-btn:active {
+  transform: scale(0.92);
+}
+
+/* Track switch spring reveal */
+.dt-track-swap {
+  animation: dtTrackPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dtTrackPop {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Likes heart/check pop */
+.dt-like-pop {
+  animation: dtHeartBounce 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes dtHeartBounce {
+  0% { transform: scale(0.5); }
+  65% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+/* Right panel hero artwork levitation when playing */
+.dt-hero-art {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.6s ease;
+}
+
+.dt-hero-art.is-playing {
+  animation: dtArtLevitate 5.4s ease-in-out infinite;
+}
+
+@keyframes dtArtLevitate {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+
+/* Bottom player mini-art glow & Play FAB pulse */
+.dt-player-art {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+}
+
+.dt-player-art:hover {
+  transform: scale(1.07) rotate(-1.5deg);
+}
+
+.dt-player-art.is-playing {
+  box-shadow: 0 0 22px rgba(30, 215, 96, 0.25), 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.dt-play-fab {
+  position: relative;
+  transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.26s ease;
+}
+
+.dt-play-fab:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 22px rgba(255, 255, 255, 0.45);
+}
+
+.dt-play-fab:active {
+  transform: scale(0.92);
+}
+
+.dt-play-fab.is-playing::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(30, 215, 96, 0.45);
+  animation: dtFabPulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes dtFabPulse {
+  0% { transform: scale(0.92); opacity: 0.85; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+.dt-progress-fill.is-playing {
+  box-shadow: 0 0 12px rgba(30, 215, 96, 0.35);
+}
+
+.dt-progress-comet {
+  box-shadow: 0 0 12px rgba(30, 215, 96, 0.9), 0 0 4px #fff;
+}
+
+/* Library rows & Queue rows hover glide + image zoom */
+.dt-lib-list > button,
+.dt-row-glide {
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease !important;
+}
+
+.dt-lib-list > button:hover,
+.dt-row-glide:hover {
+  transform: translate3d(4px, 0, 0);
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+.dt-lib-list > button img,
+.dt-row-glide img {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dt-lib-list > button:hover img,
+.dt-row-glide:hover img {
+  transform: scale(1.06);
+}
+
+/* Home Cards inside Desktop Shell — Crystal Dark Glass, Specular Shimmer Sweep & Spring Lift */
 .ytify-desktop-shell .sp-home {
   padding-bottom: 40px !important;
   max-width: 100% !important;
 }
 
+.ytify-desktop-shell .sp-home > section {
+  animation: dtSectionCascade 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.ytify-desktop-shell .sp-home > section:nth-of-type(1) { animation-delay: 0.06s; }
+.ytify-desktop-shell .sp-home > section:nth-of-type(2) { animation-delay: 0.14s; }
+.ytify-desktop-shell .sp-home > section:nth-of-type(3) { animation-delay: 0.22s; }
+
+@keyframes dtSectionCascade {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
 .ytify-desktop-shell .sp-jump-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 20px rgba(0, 0, 0, 0.22);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.065) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 8px 22px rgba(0, 0, 0, 0.24);
   padding: 0 12px 0 0 !important;
-  height: 54px;
+  height: 56px;
   border-radius: 12px !important;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.26s ease,
+    border-color 0.26s ease,
+    box-shadow 0.32s ease !important;
+}
+
+/* Specular Liquid Light Sweep across Desktop Cards on Hover */
+.ytify-desktop-shell .sp-jump-card::after,
+.ytify-desktop-shell .sp-browse-card::after,
+.dt-sheen-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -110%;
+  width: 75%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.03) 35%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.03) 65%,
+    transparent 100%
+  );
+  transform: skewX(-18deg);
+  transition: left 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ytify-desktop-shell .sp-jump-card:hover::after,
+.ytify-desktop-shell .sp-browse-card:hover::after,
+.dt-sheen-card:hover::after {
+  left: 145%;
 }
 
 .ytify-desktop-shell .sp-jump-card:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%) !important;
-  border-color: rgba(255, 255, 255, 0.26) !important;
+  transform: translate3d(0, -3px, 0) scale(1.018);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.04) 100%) !important;
+  border-color: rgba(30, 215, 96, 0.32) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 14px 32px rgba(0, 0, 0, 0.42),
+    0 0 24px rgba(30, 215, 96, 0.1);
 }
 
 .ytify-desktop-shell .sp-jump-art {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 11px 0 0 11px !important;
-  box-shadow: 4px 0 12px rgba(0, 0, 0, 0.35);
+  box-shadow: 4px 0 14px rgba(0, 0, 0, 0.4);
 }
 
+.ytify-desktop-shell .sp-jump-art img {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ytify-desktop-shell .sp-jump-card:hover .sp-jump-art img {
+  transform: scale(1.1);
+}
+
+/* Mix Cards Spring Elevation & Artwork Motion */
+.ytify-desktop-shell .sp-mix-card {
+  width: 182px;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.36s ease !important;
+}
+
+.ytify-desktop-shell .sp-mix-card:hover {
+  transform: translate3d(0, -7px, 0) scale(1.022) !important;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.46);
+}
+
+.ytify-desktop-shell .sp-mix-art img {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ytify-desktop-shell .sp-mix-card:hover .sp-mix-art img {
+  transform: scale(1.08);
+}
+
+.ytify-desktop-shell .sp-mix-play {
+  transition:
+    transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.24s ease,
+    box-shadow 0.28s ease !important;
+}
+
+.ytify-desktop-shell .sp-mix-card:hover .sp-mix-play {
+  box-shadow: 0 10px 26px rgba(30, 215, 96, 0.48) !important;
+}
+
+/* Browse Category Cards Animated Icon Tilt & Shimmer */
 .ytify-desktop-shell .sp-browse-card {
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 24px rgba(0, 0, 0, 0.28);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 26px rgba(0, 0, 0, 0.32);
   border-radius: 16px !important;
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.34s ease,
+    border-color 0.28s ease !important;
+}
+
+.ytify-desktop-shell .sp-browse-card:hover {
+  transform: translate3d(0, -6px, 0) scale(1.028);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 20px 42px rgba(0, 0, 0, 0.48);
+}
+
+.ytify-desktop-shell .sp-browse-card > svg:first-of-type {
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ytify-desktop-shell .sp-browse-card:hover > svg:first-of-type {
+  transform: rotate(-10deg) scale(1.18) translate(-3px, -2px);
 }
 
 .ytify-desktop-shell[data-lib-collapsed="true"] .sp-jump-grid {
@@ -1994,10 +2384,6 @@ html[data-theme="light"] .sp-mini-player {
   .ytify-desktop-shell[data-lib-collapsed="true"] .sp-jump-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-}
-
-.ytify-desktop-shell .sp-mix-card {
-  width: 178px;
 }
 
 /* Remove excessive top gap/fade in desktop lyrics preview & compact mode */

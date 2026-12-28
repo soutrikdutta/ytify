@@ -119,17 +119,23 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
   const liked = currentSong ? isLiked(currentSong.videoId) : false;
 
   return (
-    <footer className="ytify-glass-bar ytify-glass-player h-[86px] px-5 flex items-center justify-between gap-4 flex-shrink-0 select-none z-40 mx-2 mb-2 rounded-2xl">
+    <footer className="dt-player-enter h-[86px] px-6 bg-transparent flex items-center justify-between gap-4 flex-shrink-0 select-none z-40 relative">
       {/* Left: Currently playing track info */}
       <div className="flex items-center gap-3.5 w-[30%] min-w-[200px]">
         {currentSong ? (
-          <>
-            <img
-              src={getHighResThumbnail(currentSong)}
-              alt={currentSong.name}
+          <div key={currentSong.videoId} className="dt-track-swap flex items-center gap-3.5 min-w-0">
+            <div
               onClick={onToggleRightPanel}
-              className="w-14 h-14 rounded-[4px] object-cover flex-shrink-0 bg-[#1f1f1f] shadow cursor-pointer"
-            />
+              className={`dt-player-art relative w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 bg-white/5 cursor-pointer ${
+                isPlaying ? 'is-playing' : ''
+              }`}
+            >
+              <img
+                src={getHighResThumbnail(currentSong)}
+                alt={currentSong.name}
+                className="w-full h-full object-cover"
+              />
+            </div>
             <div className="min-w-0 max-w-[220px]">
               <p
                 onClick={onToggleRightPanel}
@@ -138,29 +144,29 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
               >
                 {currentSong.name}
               </p>
-              <p className="text-[12px] text-[#b3b3b3] truncate mt-0.5">
+              <p className="text-[12px] text-white/55 truncate mt-0.5">
                 {getArtistName(currentSong)}
               </p>
             </div>
             <button
               type="button"
               onClick={() => toggleLike(currentSong)}
-              className="ml-1 flex-shrink-0 transition-transform active:scale-90 cursor-pointer"
+              className="dt-icon-btn ml-1 flex-shrink-0 cursor-pointer"
               title={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
             >
               {liked ? (
-                <CheckCircle2 size={19} className="text-black fill-[#1ed760]" />
+                <CheckCircle2 size={19} className="text-black fill-[#1ed760] dt-like-pop" />
               ) : (
-                <PlusCircle size={18} className="text-[#b3b3b3] hover:text-white" />
+                <PlusCircle size={18} className="text-white/55 hover:text-white" />
               )}
             </button>
-          </>
+          </div>
         ) : (
-          <div className="flex items-center gap-3 text-[#b3b3b3]">
-            <div className="w-14 h-14 rounded-[4px] bg-[#181818] border border-white/5" />
+          <div className="flex items-center gap-3 text-white/50">
+            <div className="w-14 h-14 rounded-xl bg-white/[0.04] border border-white/[0.06]" />
             <div>
               <p className="text-[13px] font-semibold text-white/70">Ready to play</p>
-              <p className="text-[11px] text-[#8a8a8a]">Pick any track</p>
+              <p className="text-[11px] text-white/40">Pick any track</p>
             </div>
           </div>
         )}
@@ -198,7 +204,9 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
             type="button"
             onClick={onPlayPause}
             disabled={!currentSong}
-            className="w-8 h-8 rounded-full bg-white text-black hover:scale-105 active:scale-95 flex items-center justify-center transition-transform cursor-pointer disabled:opacity-40"
+            className={`dt-play-fab w-9 h-9 rounded-full bg-white text-black flex items-center justify-center cursor-pointer disabled:opacity-40 ${
+              isPlaying ? 'is-playing' : ''
+            }`}
             title={isPlaying ? 'Pause' : 'Play'}
           >
             {isBuffering && isPlaying ? (
@@ -263,13 +271,15 @@ export const DesktopPlayerBar: React.FC<DesktopPlayerBarProps> = ({
             }}
             className="flex-1 h-3 flex items-center cursor-pointer group/scrub"
           >
-            <div className="w-full h-1 rounded-full bg-white/25 relative overflow-visible">
+            <div className="w-full h-1 rounded-full bg-white/15 relative overflow-visible">
               <div
-                className="h-full rounded-full bg-white group-hover/scrub:bg-[#1ed760] relative"
+                className={`dt-progress-fill h-full rounded-full bg-white group-hover/scrub:bg-[#1ed760] relative ${
+                  isPlaying ? 'is-playing' : ''
+                }`}
                 style={{ width: `${ratio * 100}%` }}
               >
                 {currentSong && (
-                  <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 rounded-full bg-white shadow opacity-0 group-hover/scrub:opacity-100 transition-opacity" />
+                  <span className="dt-progress-comet absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 rounded-full bg-white shadow opacity-0 group-hover/scrub:opacity-100 transition-opacity" />
                 )}
               </div>
             </div>

@@ -2053,9 +2053,16 @@ function MainApp() {
       ) : isDesktopShell ? (
         /* DESKTOP 3-PANE SPOTIFY-INSPIRED SHELL (Reuses existing Home, Search, Library, Settings, Premium) */
         <div
-          className="ytify-desktop-shell h-screen w-screen overflow-hidden text-white flex flex-col font-sans selection:bg-[#1ed760] selection:text-black"
+          className="ytify-desktop-shell relative h-screen w-screen overflow-hidden text-white flex flex-col font-sans selection:bg-[#1ed760] selection:text-black"
           data-lib-collapsed={isDesktopLibCollapsed ? 'true' : 'false'}
+          data-playing={isPlaying ? 'true' : 'false'}
         >
+          {/* Living Ambient Liquid Aurora Orbs behind transparent glass panels */}
+          <div className="dt-ambient-stage" aria-hidden="true">
+            <span className="dt-aurora-orb dt-orb-1" />
+            <span className="dt-aurora-orb dt-orb-2" />
+            <span className="dt-aurora-orb dt-orb-3" />
+          </div>
           <DesktopTopBar
             currentTab={currentTab}
             hasCollectionOpen={Boolean(desktopCollection || showDesktopCenterLyrics)}
@@ -2111,7 +2118,7 @@ function MainApp() {
             {/* Center Main Panel (Renders existing views identically to mobile) */}
             <div
               id="desktop-center-portal"
-              className="ytify-glass-panel relative flex-1 min-w-0 rounded-2xl overflow-hidden flex flex-col"
+              className="ytify-glass-panel dt-center-panel-enter relative flex-1 min-w-0 rounded-2xl overflow-hidden flex flex-col"
             >
               <main
                 ref={desktopCenterScrollRef}

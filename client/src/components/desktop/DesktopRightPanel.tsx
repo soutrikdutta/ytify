@@ -88,7 +88,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
     .slice(0, 4);
 
   return (
-    <aside className="ytify-glass-panel hidden lg:flex flex-col w-[290px] xl:w-[335px] flex-shrink-0 rounded-2xl overflow-y-auto select-none">
+    <aside className="ytify-glass-panel dt-right-panel-enter hidden lg:flex flex-col w-[290px] xl:w-[335px] flex-shrink-0 rounded-2xl overflow-y-auto select-none">
       {!activeSong ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 text-[#b3b3b3]">
           <div className="w-14 h-14 rounded-full bg-[#1f1f1f] flex items-center justify-center mb-3 text-white/60">
@@ -117,17 +117,25 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
           </div>
 
           {/* Large Square Album Art */}
-          <div className="px-4">
+          <div key={activeSong.videoId} className="px-4 pt-1 dt-track-swap">
             <div
               onClick={() => {
                 if (!currentSong) onPlaySong(activeSong);
               }}
-              className="relative aspect-square w-full rounded-[8px] overflow-hidden bg-[#1f1f1f] shadow-[0_12px_32px_rgba(0,0,0,0.55)] group cursor-pointer"
+              className={`dt-hero-art relative aspect-square w-full rounded-2xl overflow-hidden bg-white/5 group cursor-pointer ${
+                isPlaying && currentSong?.videoId === activeSong.videoId ? 'is-playing' : ''
+              }`}
+              style={{
+                boxShadow:
+                  isPlaying && currentSong?.videoId === activeSong.videoId
+                    ? `0 22px 50px -10px ${lyricsCardColor}, 0 12px 30px rgba(0,0,0,0.6)`
+                    : '0 14px 34px rgba(0,0,0,0.5)'
+              }}
             >
               <img
                 src={getHighResThumbnail(activeSong)}
                 alt={activeSong.name}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
               />
               {!currentSong && (
                 <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -166,8 +174,10 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
 
           {/* Lyrics Preview Card (uses existing LyricsView engine) */}
           <div
-            className="mx-4 mt-2 rounded-2xl p-4 relative overflow-hidden group border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur-2xl"
-            style={{ backgroundColor: lyricsCardColor }}
+            className="dt-sheen-card mx-4 mt-2 rounded-2xl p-4 relative overflow-hidden group border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_34px_rgba(0,0,0,0.4)]"
+            style={{
+              background: `linear-gradient(160deg, ${lyricsCardColor} 0%, rgba(12, 14, 20, 0.85) 100%)`
+            }}
           >
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[15px] font-bold text-white">Lyrics preview</span>
@@ -211,7 +221,7 @@ export const DesktopRightPanel: React.FC<DesktopRightPanelProps> = ({
                     key={`rp-q-${item.videoId}`}
                     type="button"
                     onClick={() => onPlaySong(item)}
-                    className="w-full flex items-center gap-2.5 p-1.5 rounded-[6px] hover:bg-white/10 text-left transition-colors cursor-pointer group"
+                    className="dt-row-glide w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-white/[0.07] text-left cursor-pointer group"
                   >
                     <img
                       src={getHighResThumbnail(item)}

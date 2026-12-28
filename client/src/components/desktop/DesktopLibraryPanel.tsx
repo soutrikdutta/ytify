@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { Song } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { apiUrl, getHighResThumbnail } from '../../api';
@@ -48,7 +49,9 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
   const [sortBy] = useState<'recents' | 'az'>('recents');
 
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
-  const plusMenuRef = useRef<HTMLDivElement>(null);
+  const [plusMenuPos, setPlusMenuPos] = useState<{ top: number; left: number }>({ top: 100, left: 80 });
+  const plusBtnRef = useRef<HTMLButtonElement>(null);
+  const plusPopupRef = useRef<HTMLDivElement>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
@@ -83,13 +86,37 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
   useEffect(() => {
     if (!plusMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (plusMenuRef.current && !plusMenuRef.current.contains(e.target as Node)) {
+      const t = e.target as Node;
+      if (
+        plusPopupRef.current &&
+        !plusPopupRef.current.contains(t) &&
+        plusBtnRef.current &&
+        !plusBtnRef.current.contains(t)
+      ) {
         setPlusMenuOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPlusMenuOpen(false);
+    };
     window.addEventListener('mousedown', handleOutside);
-    return () => window.removeEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [plusMenuOpen]);
+
+  const togglePlusMenu = () => {
+    if (!plusMenuOpen && plusBtnRef.current) {
+      const rect = plusBtnRef.current.getBoundingClientRect();
+      setPlusMenuPos({
+        top: rect.bottom + 8,
+        left: isCollapsed ? rect.right + 10 : Math.max(12, rect.right - 224)
+      });
+    }
+    setPlusMenuOpen((v) => !v);
+  };
 
   const getArtistName = (song: Song) => {
     if (typeof song.artist === 'string') return song.artist;
@@ -189,9 +216,9 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
   return (
     <>
       <aside
-        className={`ytify-glass-panel ${
+        className={`ytify-glass-panel dt-left-panel-enter ${
           isCollapsed ? 'w-[72px]' : 'w-[280px] xl:w-[340px]'
-        } flex-shrink-0 rounded-2xl flex flex-col overflow-hidden select-none transition-[width] duration-200`}
+        } flex-shrink-0 rounded-2xl flex flex-col overflow-hidden select-none transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
       >
         {isCollapsed ? (
           /* COLLAPSED ICON RAIL (Screenshot 2) */
@@ -199,48 +226,22 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[#b3b3b3] hover:text-white transition-colors cursor-pointer mb-2"
+              className="dt-icon-btn w-10 h-10 rounded-full flex items-center justify-center text-white/70 hover:text-white cursor-pointer mb-2"
               title="Expand Your Library"
             >
               <LibraryIconSvg />
             </button>
 
-            <div className="relative mb-3" ref={plusMenuRef}>
+            <div className="relative mb-3">
               <button
+                ref={plusBtnRef}
                 type="button"
-                onClick={() => setPlusMenuOpen((v) => !v)}
-                className="w-9 h-9 rounded-full bg-[#1f1f1f] hover:bg-[#2a2a2a] text-[#b3b3b3] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                onClick={togglePlusMenu}
+                className="ytify-glass-pill dt-icon-btn w-9 h-9 rounded-full text-white/75 hover:text-white flex items-center justify-center cursor-pointer"
                 title="Create or import playlist"
               >
                 <Plus size={18} />
               </button>
-
-              {plusMenuOpen && (
-                <div className="fixed left-20 top-28 w-56 rounded-lg bg-[#282828] border border-white/10 shadow-2xl py-1.5 z-50 text-[13px] text-white">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlusMenuOpen(false);
-                      setShowCreateModal(true);
-                    }}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#3e3e3e] flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <FolderPlus size={16} className="text-[#b3b3b3]" />
-                    <span>Create a new playlist</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPlusMenuOpen(false);
-                      setShowImportModal(true);
-                    }}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#3e3e3e] flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <LinkIcon size={16} className="text-[#1ed760]" />
-                    <span>Import playlist URL</span>
-                  </button>
-                </div>
-              )}
             </div>
 
             <div className="flex-1 w-full overflow-y-auto no-scrollbar flex flex-col items-center gap-1.5 px-1.5">
@@ -343,42 +344,16 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
               </button>
 
               <div className="flex items-center gap-1">
-                <div className="relative" ref={plusMenuRef}>
+                <div className="relative">
                   <button
+                    ref={plusBtnRef}
                     type="button"
-                    onClick={() => setPlusMenuOpen((v) => !v)}
-                    className="ytify-glass-pill w-8 h-8 rounded-full text-white/75 hover:text-white flex items-center justify-center transition-all cursor-pointer"
+                    onClick={togglePlusMenu}
+                    className="ytify-glass-pill dt-icon-btn w-8 h-8 rounded-full text-white/75 hover:text-white flex items-center justify-center cursor-pointer"
                     title="Create playlist or import"
                   >
                     <Plus size={18} />
                   </button>
-
-                  {plusMenuOpen && (
-                    <div className="ytify-glass-menu absolute right-0 top-10 w-56 rounded-2xl py-1.5 z-50 text-[13px] text-white">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlusMenuOpen(false);
-                          setShowCreateModal(true);
-                        }}
-                        className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <FolderPlus size={16} className="text-white/75" />
-                        <span>Create a new playlist</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlusMenuOpen(false);
-                          setShowImportModal(true);
-                        }}
-                        className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <LinkIcon size={16} className="text-[#1ed760]" />
-                        <span>Import Spotify / YT playlist</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -421,7 +396,7 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
             </div>
 
             {/* Library Items List */}
-            <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
+            <div className="dt-lib-list flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
               {/* 1. Liked Songs */}
               {showLikedTile && (
                 <button
@@ -576,6 +551,40 @@ export const DesktopLibraryPanel: React.FC<DesktopLibraryPanelProps> = ({
           </div>
         )}
       </aside>
+
+      {/* Portaled Create / Import Plus Dropdown Menu (zero backdrop overlap) */}
+      {plusMenuOpen &&
+        createPortal(
+          <div
+            ref={plusPopupRef}
+            style={{ top: plusMenuPos.top, left: plusMenuPos.left }}
+            className="ytify-glass-menu dt-menu-pop fixed w-56 rounded-2xl py-2 z-[260] text-[13px] font-medium text-white select-none"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setPlusMenuOpen(false);
+                setShowCreateModal(true);
+              }}
+              className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+            >
+              <FolderPlus size={16} className="text-white/75 flex-shrink-0" />
+              <span>Create a new playlist</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlusMenuOpen(false);
+                setShowImportModal(true);
+              }}
+              className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+            >
+              <LinkIcon size={16} className="text-[#1ed760] flex-shrink-0" />
+              <span>Import Spotify / YT playlist</span>
+            </button>
+          </div>,
+          document.body
+        )}
 
       {/* Create Playlist Modal */}
       {showCreateModal && (

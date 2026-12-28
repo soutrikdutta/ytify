@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  Home,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -42,7 +44,9 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
   user
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 56, left: 16 });
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const menuPopupRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const isGuest = user?.isGuest || user?.name === 'Guest Listener' || !user;
@@ -52,99 +56,129 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        menuPopupRef.current &&
+        !menuPopupRef.current.contains(target) &&
+        menuBtnRef.current &&
+        !menuBtnRef.current.contains(target)
+      ) {
         setMenuOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
     window.addEventListener('mousedown', handleOutside);
-    return () => window.removeEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('resize', () => setMenuOpen(false));
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [menuOpen]);
 
+  const toggleMenu = () => {
+    if (!menuOpen && menuBtnRef.current) {
+      const rect = menuBtnRef.current.getBoundingClientRect();
+      setMenuPos({ top: rect.bottom + 8, left: Math.max(12, rect.left) });
+    }
+    setMenuOpen((v) => !v);
+  };
+
   return (
-    <header className="ytify-glass-bar h-16 px-4 flex items-center justify-between gap-4 flex-shrink-0 select-none z-40">
+    <header className="dt-topbar-enter h-16 px-4 bg-transparent flex items-center justify-between gap-4 flex-shrink-0 select-none z-40">
       {/* Left: Menu dots & Back / Forward arrows */}
       <div className="flex items-center gap-2 min-w-[140px]">
-        <div className="relative" ref={menuRef}>
+        <div className="relative">
           <button
+            ref={menuBtnRef}
             type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            className="ytify-glass-pill w-9 h-9 rounded-full flex items-center justify-center text-white/75 hover:text-white transition-all cursor-pointer"
+            onClick={toggleMenu}
+            className="ytify-glass-pill dt-icon-btn w-9 h-9 rounded-full flex items-center justify-center text-white/80 hover:text-white cursor-pointer"
             title="Menu"
           >
             <MoreHorizontal size={20} />
           </button>
 
-          {menuOpen && (
-            <div className="ytify-glass-menu absolute left-0 top-11 w-52 rounded-2xl py-1.5 z-50 text-[13px] font-medium text-white/90">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onGoHome();
-                }}
-                className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
+          {menuOpen &&
+            createPortal(
+              <div
+                ref={menuPopupRef}
+                style={{ top: menuPos.top, left: menuPos.left }}
+                className="ytify-glass-menu dt-menu-pop fixed w-56 rounded-2xl py-2 z-[260] text-[13px] font-medium text-white select-none"
               >
-                <span>Home</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  if (isGuest) onOpenAuth();
-                  else onOpenProfile();
-                }}
-                className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-              >
-                <User size={15} className="text-white/70" />
-                <span>{isGuest ? 'Sign in' : 'Profile'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenStats();
-                }}
-                className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-              >
-                <BarChart3 size={15} className="text-white/70" />
-                <span>Listening Stats</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenHistory();
-                }}
-                className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-              >
-                <History size={15} className="text-white/70" />
-                <span>Listening History</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onNavigateTab('premium');
-                }}
-                className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-              >
-                <Crown size={15} className="text-[#1ed760]" />
-                <span>Ytify Premium</span>
-              </button>
-              <div className="my-1 h-px bg-white/10" />
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onNavigateTab('settings');
-                }}
-                className="w-full px-3.5 py-2.5 text-left hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-              >
-                <Settings size={15} className="text-white/70" />
-                <span>Settings</span>
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onGoHome();
+                  }}
+                  className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+                >
+                  <Home size={15} className="text-white/75 flex-shrink-0" />
+                  <span>Home</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (isGuest) onOpenAuth();
+                    else onOpenProfile();
+                  }}
+                  className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+                >
+                  <User size={15} className="text-white/75 flex-shrink-0" />
+                  <span>{isGuest ? 'Sign in' : 'Profile'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenStats();
+                  }}
+                  className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+                >
+                  <BarChart3 size={15} className="text-white/75 flex-shrink-0" />
+                  <span>Listening Stats</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenHistory();
+                  }}
+                  className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+                >
+                  <History size={15} className="text-white/75 flex-shrink-0" />
+                  <span>Listening History</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onNavigateTab('premium');
+                  }}
+                  className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+                >
+                  <Crown size={15} className="text-[#1ed760] flex-shrink-0" />
+                  <span>Ytify Premium</span>
+                </button>
+                <div className="my-1.5 mx-3 h-px bg-white/10" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onNavigateTab('settings');
+                  }}
+                  className="dt-menu-item w-full px-4 py-2.5 text-left flex items-center gap-3 cursor-pointer"
+                >
+                  <Settings size={15} className="text-white/75 flex-shrink-0" />
+                  <span>Settings</span>
+                </button>
+              </div>,
+              document.body
+            )}
         </div>
 
         <button
@@ -154,10 +188,10 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
               window.history.back();
             } catch {}
           }}
-          className="ytify-glass-pill w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white transition-all cursor-pointer"
+          className="ytify-glass-pill dt-icon-btn w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white cursor-pointer"
           title="Go back"
         >
-          <ChevronLeft size={20} strokeWidth={2} />
+          <ChevronLeft size={19} strokeWidth={2} />
         </button>
         <button
           type="button"
@@ -166,10 +200,10 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
               window.history.forward();
             } catch {}
           }}
-          className="ytify-glass-pill w-8 h-8 rounded-full flex items-center justify-center text-white/55 hover:text-white transition-all cursor-pointer"
+          className="ytify-glass-pill dt-icon-btn w-8 h-8 rounded-full flex items-center justify-center text-white/55 hover:text-white cursor-pointer"
           title="Go forward"
         >
-          <ChevronRight size={20} strokeWidth={2} />
+          <ChevronRight size={19} strokeWidth={2} />
         </button>
       </div>
 
@@ -178,7 +212,7 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
         <button
           type="button"
           onClick={onGoHome}
-          className="ytify-glass-pill w-11 h-11 rounded-full hover:scale-105 active:scale-95 flex items-center justify-center transition-all flex-shrink-0 cursor-pointer"
+          className="ytify-glass-pill dt-icon-btn w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer"
           title="Home"
         >
           {isHomeActive ? (
@@ -198,7 +232,7 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
             searchInputRef.current?.focus();
             onSearchFocus();
           }}
-          className="ytify-glass-pill flex-1 h-11 rounded-full focus-within:ring-1 focus-within:ring-white/40 flex items-center px-3.5 gap-3 transition-all cursor-text group"
+          className="ytify-glass-pill dt-search-pill flex-1 h-11 rounded-full flex items-center px-4 gap-3 cursor-text group"
         >
           <Search
             size={19}
