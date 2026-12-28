@@ -230,25 +230,6 @@ export const DesktopTopBar: React.FC<DesktopTopBarProps> = ({
               <X size={17} />
             </button>
           )}
-
-          <div className="h-5 w-px bg-white/15 flex-shrink-0" />
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSearchFocus();
-            }}
-            className={`flex-shrink-0 transition-colors cursor-pointer ${
-              isSearchActive ? 'text-white' : 'text-white/65 hover:text-white'
-            }`}
-            title="Browse"
-          >
-            <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current">
-              <path d="M15 15.5c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
-              <path d="M1.513 9.37A1 1 0 0 1 2.291 9h19.418a1 1 0 0 1 .979 1.208l-2.339 11a1 1 0 0 1-.978.792H4.63a1 1 0 0 1-.978-.792l-2.339-11a1 1 0 0 1 .2-.838zM3.525 11l1.913 9h13.123l1.913-9H3.525zM4 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v4H4V2zm2 1v2h12V3H6z" />
-            </svg>
-          </button>
         </div>
       </div>
 
