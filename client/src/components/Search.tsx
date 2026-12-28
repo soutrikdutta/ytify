@@ -2,27 +2,25 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { Song } from '../types';
 import { useAuth } from '../context/AuthContext';
-import { apiUrl } from '../api';
+import { apiUrl, getHighResThumbnail } from '../api';
+import { useMusicSource } from '../utils/musicSource';
+import { registerBackHandler } from '../utils/backStack';
+import { TrackOptionsSheet } from './TrackOptionsSheet';
 import { 
   Search as SearchIcon, 
   X, 
   Play, 
-  Clock, 
-  Eye, 
-  Trash2, 
   History, 
-  Heart, 
-  ListPlus, 
   Check, 
   ListMusic, 
   Plus,
-  Disc,
-  Mic2,
+  PlusCircle,
   CheckCircle2,
   Shuffle,
-  ArrowUpLeft,
+  ArrowLeft,
   Loader2,
-  ChevronRight
+  ChevronRight,
+  MoreVertical
 } from 'lucide-react';
 
 interface SearchProps {
@@ -30,18 +28,38 @@ interface SearchProps {
   onPlayPlaylist?: (songs: Song[], startIndex?: number) => void;
   currentSong: Song | null;
   isPlaying?: boolean;
+  onPlayPause?: () => void;
+  isShuffle?: boolean;
+  onToggleShuffle?: () => void;
+  externalQuery?: string;
+  hideInputBar?: boolean;
 }
 
-export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, currentSong, isPlaying = false }) => {
+export const Search: React.FC<SearchProps> = ({ 
+  onPlaySong, 
+  onPlayPlaylist, 
+  currentSong, 
+  isPlaying = false,
+  onPlayPause,
+  isShuffle = false,
+  onToggleShuffle,
+  externalQuery,
+  hideInputBar = false
+}) => {
   const { 
-    toggleLike, 
-    isLiked, 
+    user,
     userData, 
     addSongToPlaylist,
+    toggleLike,
+    isLiked,
     addSearchHistory,
-    removeSearchHistory,
-    clearSearchHistory: clearGlobalSearchHistory
+    clearSearchHistory: clearGlobalSearchHistory,
+    addRecentSearchSong,
+    removeRecentSearchSong
   } = useAuth();
+  const accountKey = (user?.email ? user.email.toLowerCase().trim() : user?.uid) || 'guest';
+  const recentsStorageKey = `ytify_recent_songs_${accountKey}`;
+  const musicSource = useMusicSource();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Song[]>([]);
   const [onlinePlaylists, setOnlinePlaylists] = useState<any[]>([]);
@@ -52,8 +70,125 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
   const [hasSearched, setHasSearched] = useState(false);
   const [activeFilter, setActiveFilter] = useState<'songs' | 'artists' | 'playlists'>('songs');
   const [songToAddToPlaylist, setSongToAddToPlaylist] = useState<Song | null>(null);
+  const [optionsSong, setOptionsSong] = useState<Song | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isClosingPlaylist, setIsClosingPlaylist] = useState(false);
+  const [playlistFilter, setPlaylistFilter] = useState('');
+  const [recentSongs, setRecentSongs] = useState<Song[]>(() => {
+    try {
+      localStorage.removeItem('ytify_recent_played_songs');
+      const saved = localStorage.getItem(recentsStorageKey);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return userData.recentSearchSongs || [];
+  });
+  const prevAccountKeyRef = useRef<string>(accountKey);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (externalQuery === undefined) return;
+    setQuery(externalQuery);
+    if (!externalQuery.trim()) {
+      setResults([]);
+      setOnlinePlaylists([]);
+      setHasSearched(false);
+    }
+  }, [externalQuery]);
+
+  // Reset search state and load ONLY the active account's recents whenever the account switches
+  useEffect(() => {
+    if (prevAccountKeyRef.current !== accountKey) {
+      prevAccountKeyRef.current = accountKey;
+      if (!externalQuery) {
+        setQuery('');
+      }
+      setResults([]);
+      setOnlinePlaylists([]);
+      setSelectedPlaylist(null);
+      setHasSearched(false);
+    }
+
+    if (Array.isArray(userData.recentSearchSongs) && userData.recentSearchSongs.length > 0) {
+      setRecentSongs(userData.recentSearchSongs);
+      try {
+        localStorage.setItem(recentsStorageKey, JSON.stringify(userData.recentSearchSongs));
+      } catch {}
+      return;
+    }
+
+    try {
+      const saved = localStorage.getItem(recentsStorageKey);
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setRecentSongs(parsed);
+          return;
+        }
+      }
+    } catch {}
+
+    setRecentSongs([]);
+  }, [accountKey, recentsStorageKey, userData.recentSearchSongs]);
+
+  const saveRecentSong = (song: Song) => {
+    if (!song?.videoId) return;
+    setRecentSongs((prev) => {
+      const next = [song, ...prev.filter((s) => s.videoId !== song.videoId)].slice(0, 25);
+      try {
+        localStorage.setItem(recentsStorageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    addRecentSearchSong(song).catch(() => {});
+  };
+
+  const removeRecentSong = (e: React.MouseEvent, videoId: string) => {
+    e.stopPropagation();
+    setRecentSongs((prev) => {
+      const next = prev.filter((s) => s.videoId !== videoId);
+      try {
+        localStorage.setItem(recentsStorageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    removeRecentSearchSong(videoId).catch(() => {});
+  };
+
+  const clearRecentSongs = () => {
+    setRecentSongs([]);
+    try {
+      localStorage.setItem(recentsStorageKey, '[]');
+    } catch {}
+    clearGlobalSearchHistory();
+  };
+
+  const displayRecentSongs = recentSongs;
+
+  const closeSelectedPlaylist = () => {
+    if (isClosingPlaylist) return;
+    setIsClosingPlaylist(true);
+    setTimeout(() => {
+      setSelectedPlaylist(null);
+      setPlaylistFilter('');
+      setIsClosingPlaylist(false);
+    }, 230);
+  };
+
+  // Close open playlist overlay immediately when the user switches tabs via bottom nav / sidebar
+  useEffect(() => {
+    const handleCloseOverlays = () => {
+      setSelectedPlaylist(null);
+      setPlaylistFilter('');
+      setIsClosingPlaylist(false);
+    };
+    window.addEventListener('ytify_close_overlays', handleCloseOverlays);
+    return () => window.removeEventListener('ytify_close_overlays', handleCloseOverlays);
+  }, []);
+
+
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -62,56 +197,85 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
     }, 2800);
   };
 
-  // Google Account Synced Search History (stored in Firestore per account)
-  const searchHistory = userData.searchHistory || [];
-
-  // Real-time YouTube / Google Autocomplete Suggestions state
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState(-1);
+  // Live search: exact results as the user types (debounced, latest-request-wins)
+  const liveSearchSeqRef = useRef(0);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const debounceTimerRef = useRef<any>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const searchCacheRef = useRef<Map<string, { songs: Song[]; playlists: any[] }>>(new Map());
 
-  // Live autocomplete search suggestions (YouTube / Google Search API)
+  const prevSourceRef = useRef(musicSource);
+
   useEffect(() => {
     const trimmed = query.trim();
+    clearTimeout(debounceTimerRef.current);
+    abortControllerRef.current?.abort();
+    const seq = ++liveSearchSeqRef.current;
+
+    if (prevSourceRef.current !== musicSource) {
+      prevSourceRef.current = musicSource;
+      setResults([]);
+      setOnlinePlaylists([]);
+    }
+
     if (!trimmed) {
-      setSuggestions([]);
-      setShowSuggestions(false);
-      setSelectedIndex(-1);
+      setResults([]);
+      setOnlinePlaylists([]);
+      setHasSearched(false);
+      setLoading(false);
       return;
     }
 
-    clearTimeout(debounceTimerRef.current);
+    const cacheKey = `${musicSource}:${trimmed.toLowerCase()}`;
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      setResults(cached.songs);
+      setOnlinePlaylists(cached.playlists);
+      setActiveFilter('songs');
+      setHasSearched(true);
+      setLoading(false);
+      return;
+    }
+
     debounceTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      setLoading(true);
       try {
-        const res = await fetch(apiUrl(`/api/suggestions?q=${encodeURIComponent(trimmed)}`));
-        if (res.ok) {
-          const data = await res.json();
-          if (data && Array.isArray(data.suggestions)) {
-            setSuggestions(data.suggestions);
-            setShowSuggestions(data.suggestions.length > 0);
-            setSelectedIndex(-1);
-          }
+        const endpoint = musicSource === 'ytmusic' ? '/api/ytmusic/search' : '/api/search';
+        const res = await fetch(apiUrl(`${endpoint}?q=${encodeURIComponent(trimmed)}`), {
+          signal: controller.signal
+        });
+        const data = await res.json();
+        if (seq !== liveSearchSeqRef.current) return;
+        const songs = data?.songs || [];
+        const playlists = data?.playlists || [];
+        searchCacheRef.current.set(cacheKey, { songs, playlists });
+        setResults(songs);
+        setOnlinePlaylists(playlists);
+        setActiveFilter('songs');
+        setHasSearched(true);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError' && seq === liveSearchSeqRef.current) {
+          console.error('Search error:', err);
         }
-      } catch (err) {
-        console.warn('Suggestions fetch error:', err);
+      } finally {
+        if (seq === liveSearchSeqRef.current) setLoading(false);
       }
-    }, 120);
-
-    return () => clearTimeout(debounceTimerRef.current);
-  }, [query]);
-
-  // Dismiss suggestions on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setShowSuggestions(false);
-      }
+    }, 150);
+    return () => {
+      clearTimeout(debounceTimerRef.current);
+      abortControllerRef.current?.abort();
     };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
+  }, [query, musicSource]);
+
+  // Close playlist overlay on phone hardware/gesture Back button (LIFO stack)
+  useEffect(() => {
+    if (!selectedPlaylist) return;
+    return registerBackHandler(() => {
+      closeSelectedPlaylist();
+    });
+  }, [Boolean(selectedPlaylist)]);
 
   // Lock body scroll and prevent background horizontal shift/rubber-banding when playlist modal is open
   useEffect(() => {
@@ -146,89 +310,79 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
     }
   }, [selectedPlaylist]);
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (showSuggestions && suggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex(prev => (prev + 1) % suggestions.length);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex(prev => (prev - 1 < 0 ? suggestions.length - 1 : prev - 1));
-      } else if (e.key === 'Enter') {
-        if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
-          e.preventDefault();
-          const chosen = suggestions[selectedIndex];
-          setQuery(chosen);
-          setShowSuggestions(false);
-          performSearch(chosen);
-        }
-      } else if (e.key === 'Escape') {
-        setShowSuggestions(false);
-      }
-    }
+  const addToHistory = (term: string) => {
+    const trimmed = term.trim();
+    if (!trimmed) return;
+    addSearchHistory(trimmed);
+    window.dispatchEvent(new CustomEvent('ytify_search_performed', { detail: trimmed }));
   };
 
-  const performSearch = async (searchQuery: string) => {
-    const trimmed = searchQuery.trim();
+  const handleSearch = async (e?: React.FormEvent, customQuery?: string) => {
+    if (e) e.preventDefault();
+    const searchTarget = customQuery !== undefined ? customQuery : query;
+    const trimmed = searchTarget.trim();
     if (!trimmed) return;
-    setLoading(true);
-    setShowSuggestions(false);
-    setHasSearched(true);
-    setActiveFilter('songs');
 
-    // Blur input on mobile devices to collapse the keyboard immediately
-    if (inputRef.current) {
-      inputRef.current.blur();
+    if (customQuery !== undefined) {
+      setQuery(customQuery);
     }
+
+    const seq = ++liveSearchSeqRef.current;
+    clearTimeout(debounceTimerRef.current);
+    abortControllerRef.current?.abort();
+    setActiveFilter('songs');
+    setHasSearched(true);
+    addToHistory(trimmed);
+
+    const cacheKey = `${musicSource}:${trimmed.toLowerCase()}`;
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      setResults(cached.songs);
+      setOnlinePlaylists(cached.playlists);
+      setLoading(false);
+      try {
+        (document.activeElement as HTMLElement)?.blur();
+      } catch {}
+      return;
+    }
+
+    setLoading(true);
+
+    // Dismiss virtual keyboard on mobile
+    try {
+      (document.activeElement as HTMLElement)?.blur();
+    } catch {}
 
     try {
-      // 1. Save to Google account synced search history
-      addSearchHistory(trimmed);
-
-      // 2. Fetch search results
-      const res = await fetch(apiUrl(`/api/search?q=${encodeURIComponent(trimmed)}`));
-      if (!res.ok) throw new Error('Search request failed');
+      const endpoint = musicSource === 'ytmusic' ? '/api/ytmusic/search' : '/api/search';
+      const res = await fetch(apiUrl(`${endpoint}?q=${encodeURIComponent(trimmed)}`));
       const data = await res.json();
-      
-      const songResults = Array.isArray(data) ? data : (data?.songs || []);
-      setResults(songResults);
-
-      // 3. Simultaneously fetch matching community playlists
-      try {
-        const plRes = await fetch(apiUrl(`/api/search/playlists?q=${encodeURIComponent(trimmed)}`));
-        if (plRes.ok) {
-          const plData = await plRes.json();
-          setOnlinePlaylists(Array.isArray(plData) ? plData : (plData?.playlists || []));
-        }
-      } catch (e) {
-        console.warn('Playlist search error:', e);
+      if (seq !== liveSearchSeqRef.current) return;
+      if (data) {
+        const songs = data.songs || [];
+        const playlists = data.playlists || [];
+        searchCacheRef.current.set(cacheKey, { songs, playlists });
+        setResults(songs);
+        setOnlinePlaylists(playlists);
       }
     } catch (err) {
-      console.error(err);
-      showToast('Search encountered a temporary error. Please retry.');
+      if (seq === liveSearchSeqRef.current) {
+        console.error('Search error:', err);
+        showToast('Search error. Please try again.');
+      }
     } finally {
-      setLoading(false);
+      if (seq === liveSearchSeqRef.current) setLoading(false);
     }
   };
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    performSearch(query);
-  };
-
-  const handleSelectSuggestion = (suggestion: string) => {
-    setQuery(suggestion);
-    setShowSuggestions(false);
-    performSearch(suggestion);
-  };
-
-  // In-memory cache for loaded playlist songs to prevent duplicate fetches
+  // In-memory instant client cache for opened playlists (0ms subsequent loads)
   const playlistCacheRef = useRef<Map<string, { playlist: any; songs: Song[] }>>(new Map());
 
-  const handleOpenPlaylist = async (pl: any) => {
+  const openPlaylistModal = async (pl: any) => {
+    // 1. Immediately display modal with initial metadata
     setSelectedPlaylist(pl);
 
-    // 1. Check in-memory cache first for instant opening
+    // 2. Instant client-cache check (0ms load)
     if (playlistCacheRef.current.has(pl.id)) {
       const cached = playlistCacheRef.current.get(pl.id)!;
       setSelectedPlaylist(cached.playlist);
@@ -237,60 +391,34 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
       return;
     }
 
-    // 2. If it's a user's own custom playlist, load songs directly from userData
-    if (pl.id && pl.id.startsWith('pl_')) {
-      const local = userData.playlists.find(p => p.id === pl.id);
-      if (local && local.songs) {
-        setPlaylistSongs(local.songs);
-        playlistCacheRef.current.set(pl.id, { playlist: pl, songs: local.songs });
-        return;
-      }
-    }
-
-    // 3. Otherwise fetch from YouTube Music API
     setLoadingPlaylist(true);
     setPlaylistSongs([]);
-
     try {
       const res = await fetch(apiUrl(`/api/playlist?id=${encodeURIComponent(pl.id)}`));
-      if (res.ok) {
-        const data = await res.json();
-        const songs = data?.playlist?.songs || [];
-        const fullPlaylist = {
-          ...pl,
-          ...(data.playlist || {}),
-          songCount: data.playlist?.songCount || songs.length || pl.songCount
-        };
-        setSelectedPlaylist(fullPlaylist);
+      const data = await res.json();
+      if (data?.playlist) {
+        const fullPlaylist = { ...pl, ...data.playlist };
+        const songs = data.playlist.songs || [];
         setPlaylistSongs(songs);
+        setSelectedPlaylist(fullPlaylist);
         playlistCacheRef.current.set(pl.id, { playlist: fullPlaylist, songs });
-      } else {
-        showToast('Could not load playlist tracks.');
       }
     } catch (err) {
-      console.warn('Playlist tracks fetch error:', err);
-      showToast('Error loading playlist.');
+      console.error('Error fetching playlist tracks:', err);
+      showToast('Error loading playlist tracks');
     } finally {
       setLoadingPlaylist(false);
     }
   };
 
-  const handlePlayEntirePlaylist = async (pl: any, shuffle = false) => {
-    let songs = playlistSongs;
+  const handlePlayOnlinePlaylistAll = async (pl: any, shuffle: boolean = false) => {
+    let songs = (selectedPlaylist?.id === pl.id && playlistSongs.length > 0)
+      ? playlistSongs
+      : (playlistCacheRef.current.get(pl.id)?.songs || []);
 
-    // If modal is not open yet, fetch on the fly
-    if (!songs || songs.length === 0) {
-      if (playlistCacheRef.current.has(pl.id)) {
-        songs = playlistCacheRef.current.get(pl.id)!.songs;
-      } else if (pl.id?.startsWith('pl_')) {
-        const local = userData.playlists.find(p => p.id === pl.id);
-        songs = local?.songs || [];
-      }
-    }
-
-    if (!songs || songs.length === 0) {
-      showToast('Loading playlist tracks...');
+    if (songs.length === 0) {
       try {
+        showToast('Loading playlist tracks...');
         const res = await fetch(apiUrl(`/api/playlist?id=${encodeURIComponent(pl.id)}`));
         const data = await res.json();
         if (data?.playlist?.songs && data.playlist.songs.length > 0) {
@@ -359,553 +487,689 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
   const matchingCustomPlaylists = (userData.playlists || []).filter(pl => 
     !query || pl.name.toLowerCase().includes(query.toLowerCase())
   );
-
-  const topResult = results[0];
-  const otherResults = results.slice(1);
+  const desktopCenterEl = typeof document !== 'undefined' ? document.getElementById('desktop-center-portal') : null;
+  const inlinePortalTarget = desktopCenterEl || document.body;
+  const inlineOverlayPos = desktopCenterEl ? 'absolute inset-0 z-[30] rounded-[8px]' : 'fixed inset-0 z-[45]';
 
   return (
-    <div className="pb-48 px-3.5 sm:px-6 pt-3 w-full max-w-7xl mx-auto">
-      {/* Search Input Bar with Live YouTube / Google Autocomplete Engine */}
-      <div ref={searchContainerRef} className="relative mb-4 max-w-3xl mx-auto z-30">
-        <form onSubmit={(e) => handleSearch(e)} className="relative flex items-center">
-          <SearchIcon className="absolute left-4 text-white/40 pointer-events-none" size={18} />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => {
-              if (query.trim() && suggestions.length > 0) setShowSuggestions(true);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder="Search all songs, artists, playlists..."
-            className="w-full liquid-glass-card text-white placeholder-white/35 pl-11 pr-28 sm:pr-32 py-3.5 rounded-2xl text-sm outline-none focus:border-emerald-500/60 transition-all shadow-lg"
-          />
-
-          {/* Quick Clear (X) cross button when query is present */}
-          {query.trim().length > 0 && (
+    <div className={`pb-48 px-3.5 sm:px-6 pt-3 w-full ${hideInputBar ? 'max-w-6xl pb-12' : 'max-w-3xl'} mx-auto`}>
+      {/* Spotify-style Search Input Bar */}
+      <div ref={searchContainerRef} className={`relative mb-3 z-30 ${hideInputBar ? 'hidden' : ''}`}>
+        <form onSubmit={(e) => handleSearch(e)} className="flex items-center gap-2">
+          {query.length > 0 && (
             <button
               type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
+              onClick={() => {
                 setQuery('');
-                setShowSuggestions(false);
-                inputRef.current?.focus();
+                setResults([]);
+                setOnlinePlaylists([]);
+                setHasSearched(false);
+                inputRef.current?.blur();
               }}
-              className="absolute right-20 sm:right-22 p-1.5 rounded-full text-white/40 hover:text-white hover:bg-white/10 active:scale-90 transition-all cursor-pointer z-10"
-              title="Clear search text"
-              aria-label="Clear search"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:bg-white/10 active:scale-95 transition-transform cursor-pointer shrink-0"
+              aria-label="Clear search and go back"
             >
-              <X size={16} />
+              <ArrowLeft size={21} strokeWidth={2.2} />
             </button>
           )}
-
-          {/* Dedicated Tactile Search Button */}
-          <button
-            type="submit"
-            disabled={loading || !query.trim()}
-            className="absolute right-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-[#991b1b] to-[#15803d] hover:brightness-110 disabled:opacity-50 text-white font-bold text-xs transition-all active:scale-95 cursor-pointer shadow-md flex items-center gap-1.5 z-10"
-          >
-            {loading ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <span>Search</span>
+          <div className="relative flex-1 min-w-0">
+            <SearchIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b3b3b3] pointer-events-none" size={18} strokeWidth={2.2} />
+            <input
+              ref={inputRef}
+              type="search"
+              enterKeyHint="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onFocus={() => {
+                if ((window as any).AndroidBridge?.showKeyboard) {
+                  (window as any).AndroidBridge.showKeyboard();
+                }
+              }}
+              onPointerDown={() => {
+                inputRef.current?.focus();
+              }}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder="What do you want to listen to?"
+              className="ios-search-input w-full h-11 rounded-full bg-[#242424] text-white placeholder:text-[#b3b3b3] pl-10 pr-10 text-[15px] font-medium outline-none border-0 transition-colors duration-150 focus:bg-[#2a2a2a]"
+            />
+            {query.length > 0 && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setQuery('');
+                  inputRef.current?.focus();
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#b3b3b3] text-[#121212] flex items-center justify-center cursor-pointer active:scale-90 transition-transform border-0"
+                aria-label="Clear search"
+              >
+                <X size={12} strokeWidth={3} />
+              </button>
             )}
-          </button>
-        </form>
-
-        {/* Live Autocomplete Suggestions Dropdown (Identical to YouTube & Google Search) */}
-        {showSuggestions && suggestions.length > 0 && (
-          <div className="absolute top-full left-0 right-0 mt-2 z-50 liquid-glass-dock rounded-2xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.95)] overflow-hidden backdrop-blur-2xl bg-[#080812]/95 py-1.5 animate-in fade-in slide-in-from-top-2 duration-150">
-            {suggestions.map((suggestion, idx) => {
-              const isSelected = selectedIndex === idx;
-              const matchIdx = suggestion.toLowerCase().indexOf(query.toLowerCase());
-              return (
-                <div
-                  key={suggestion}
-                  onClick={() => handleSelectSuggestion(suggestion)}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm cursor-pointer transition-colors ${
-                    isSelected ? 'bg-white/10 text-white font-bold' : 'text-white/80 hover:bg-white/5'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 overflow-hidden">
-                    <SearchIcon size={14} className="text-white/35 flex-shrink-0" />
-                    <span className="truncate">
-                      {matchIdx >= 0 ? (
-                        <>
-                          <span className="text-white/40">{suggestion.slice(0, matchIdx)}</span>
-                          <span className="text-white font-bold underline decoration-emerald-500/40">{suggestion.slice(matchIdx, matchIdx + query.length)}</span>
-                          <span className="text-white font-semibold">{suggestion.slice(matchIdx + query.length)}</span>
-                        </>
-                      ) : (
-                        suggestion
-                      )}
-                    </span>
-                  </div>
-                  <ArrowUpLeft size={14} className="text-white/30 flex-shrink-0" />
-                </div>
-              );
-            })}
           </div>
-        )}
+        </form>
       </div>
 
-      {/* Filter Tabs (When Results are Loaded) */}
-      {hasSearched && results.length > 0 && (
-        <div className="flex items-center gap-2 mb-6 max-w-3xl mx-auto overflow-x-auto no-scrollbar pb-1">
-          {(['songs', 'artists', 'playlists'] as const).map((filter) => (
+      {/* Filter Chips Row matching Spotify Reference */}
+      {results.length > 0 && (
+        <div className="flex items-center gap-2 mb-3 overflow-x-auto no-scrollbar py-0.5">
+          {activeFilter !== 'songs' && (
             <button
-              key={filter}
-              onClick={() => setActiveFilter(filter)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all cursor-pointer ${
-                activeFilter === filter
-                  ? 'bg-gradient-to-r from-[#991b1b] to-[#15803d] text-white shadow-md'
-                  : 'liquid-glass-pill text-white/60 hover:text-white'
-              }`}
+              type="button"
+              onClick={() => setActiveFilter('songs')}
+              className="w-8 h-8 rounded-full bg-[#2a2a2a] text-white flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+              aria-label="Reset filter"
             >
-              {filter}
+              <X size={15} />
             </button>
-          ))}
+          )}
+          {(['songs', 'artists', 'playlists'] as const).map((filter) => {
+            const isActive = activeFilter === filter;
+            return (
+              <button
+                key={filter}
+                type="button"
+                onClick={() => setActiveFilter(filter)}
+                className={`px-4 py-1.5 rounded-full text-[13px] font-semibold capitalize transition-colors cursor-pointer whitespace-nowrap active:scale-95 ${
+                  isActive
+                    ? 'bg-[#1ed760] text-black'
+                    : 'bg-[#2a2a2a] text-white hover:bg-[#333333]'
+                }`}
+              >
+                {filter}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {/* Main Content Area */}
+      {/* Loading State */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 text-white/40">
-          <Loader2 size={32} className="animate-spin mb-3 text-[#16a34a]" />
-          <p className="text-xs font-semibold tracking-wide">Searching YouTube Music...</p>
+        <div className="py-24 flex flex-col items-center justify-center text-white/40 gap-3">
+          <div className="w-8 h-8 border-2 border-white/20 border-t-[#1ed760] rounded-full animate-spin" />
+          <p className="text-xs text-[#b3b3b3] font-medium">Searching...</p>
         </div>
-      ) : hasSearched && results.length > 0 ? (
-        /* Results View */
-        <div className="max-w-4xl mx-auto">
+      ) : results.length > 0 ? (
+        <div
+          key={activeFilter}
+          className="animate-in fade-in duration-150"
+        >
+          {/* TAB 1: SONGS FILTER — Flat Spotify-style list with exact match on top */}
           {activeFilter === 'songs' && (
-            <>
-              {/* Top Result Card */}
-              {topResult && (
-                <div className="mb-6">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-2 px-1">Top Result</h3>
-                  <div 
+            <div className="flex flex-col">
+              {results.map((song, idx) => {
+                const isSelectedThis = currentSong?.videoId === song.videoId;
+                const isPlayingThis = isPlaying && isSelectedThis;
+                const liked = isLiked(song.videoId);
+                return (
+                  <div
+                    key={`${song.videoId}-${idx}`}
                     onClick={() => {
-                      if (onPlayPlaylist) {
-                        onPlayPlaylist(results, 0);
+                      saveRecentSong(song);
+                      if (isSelectedThis && onPlayPause) {
+                        onPlayPause();
                       } else {
-                        onPlaySong(topResult);
+                        onPlaySong(song);
                       }
                     }}
-                    className="liquid-glass-card rounded-3xl p-4 sm:p-5 flex items-center justify-between cursor-pointer group hover:border-emerald-500/40"
+                    className="flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-white/[0.06] active:bg-white/[0.1] cursor-pointer select-none transition-colors"
                   >
-                    <div className="flex items-center gap-4 overflow-hidden">
-                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-lg flex-shrink-0">
-                        <img 
-                          src={getThumbnail(topResult)} 
-                          alt={topResult.name} 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
-                        />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                          <Play size={24} fill="currentColor" className="text-white ml-1" />
+                    <div className="relative w-12 h-12 rounded-[6px] overflow-hidden flex-shrink-0 bg-neutral-900">
+                      <img
+                        src={getHighResThumbnail(song)}
+                        alt={song.name}
+                        className="w-full h-full object-cover object-center block"
+                        loading={idx < 8 ? 'eager' : 'lazy'}
+                      />
+                      {isPlayingThis && (
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                          <div className="flex items-end gap-[2.5px] h-4">
+                            <div className="w-[2.5px] bg-[#1ed760] rounded-full animate-eq-1" />
+                            <div className="w-[2.5px] bg-[#1ed760] rounded-full animate-eq-2" />
+                            <div className="w-[2.5px] bg-[#1ed760] rounded-full animate-eq-3" />
+                          </div>
                         </div>
-                      </div>
-                      <div className="overflow-hidden">
-                        <span className="text-[10px] font-mono uppercase tracking-widest text-[#16a34a] font-bold">Song</span>
-                        <h4 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-emerald-300 transition-colors">
-                          {topResult.name}
-                        </h4>
-                        <p className="text-xs sm:text-sm text-white/50 truncate mt-0.5">
-                          {getArtistName(topResult)}
-                        </p>
-                      </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex-1 min-w-0 pr-1">
+                      <h4
+                        className={`text-[15px] font-medium truncate leading-snug ${
+                          isSelectedThis ? 'text-[#1ed760]' : 'text-white'
+                        }`}
+                      >
+                        {song.name}
+                      </h4>
+                      <p className="text-[13px] text-[#b3b3b3] truncate mt-0.5">
+                        {getArtistName(song)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
-                        onClick={() => toggleLike(topResult)}
-                        className="p-2.5 rounded-full text-white/50 hover:text-white cursor-pointer transition-colors"
+                        onClick={() => setOptionsSong(song)}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-[#b3b3b3] hover:text-white active:scale-90 transition-colors cursor-pointer"
+                        aria-label="Track options"
                       >
-                        <Heart 
-                          size={18} 
-                          className={isLiked(topResult.videoId) ? "text-rose-500 fill-rose-500" : ""} 
-                        />
+                        <MoreVertical size={18} />
                       </button>
+
                       <button
                         type="button"
-                        onClick={() => setSongToAddToPlaylist(topResult)}
-                        className="p-2.5 rounded-full text-white/50 hover:text-white cursor-pointer transition-colors"
+                        onClick={() => {
+                          toggleLike(song);
+                          showToast(liked ? 'Removed from Liked Songs' : 'Saved to Liked Songs');
+                        }}
+                        className="w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
+                        aria-label={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
                       >
-                        <ListPlus size={18} />
+                        {liked ? (
+                          <CheckCircle2 size={20} className="text-[#1ed760] fill-[#1ed760] text-black" />
+                        ) : (
+                          <PlusCircle size={20} className="text-[#b3b3b3] hover:text-white" />
+                        )}
                       </button>
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })}
+            </div>
+          )}
 
-              {/* Other Songs List */}
-              {otherResults.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-2 px-1">Songs</h3>
-                  <div className="space-y-1.5">
-                    {otherResults.map((song, idx) => {
-                      const isThisPlaying = currentSong?.videoId === song.videoId && isPlaying;
-                      return (
+          {/* TAB 2: ARTISTS FILTER */}
+          {activeFilter === 'artists' && (
+            <div className="space-y-4">
+              {primaryArtist ? (
+                <>
+                  {/* Artist Hero Profile Banner */}
+                  <div data-reveal="zoom" className="liquid-glass-card rounded-3xl p-5 border border-white/10 shadow-xl">
+                    <div className="flex items-center gap-4">
+                      <div className="w-18 h-18 rounded-full overflow-hidden border-2 border-white/30 shadow-lg flex-shrink-0">
+                        <img 
+                          src={getThumbnail(primaryArtist[1][0])} 
+                          alt={primaryArtist[0]} 
+                          className="w-full h-full object-cover scale-110"
+                        />
+                      </div>
+                      <div className="flex-1 overflow-hidden">
+                        <div className="flex items-center gap-1.5 text-white text-xs font-bold">
+                          <CheckCircle2 size={14} className="text-white" />
+                          <span>Official Artist</span>
+                        </div>
+                        <h3 className="text-xl font-black text-white truncate mt-0.5">
+                          {primaryArtist[0]}
+                        </h3>
+                        <p className="text-xs text-white/50 mt-0.5">
+                          {primaryArtist[1].length} tracks in search
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onPlayPlaylist && primaryArtist[1]?.length > 0) {
+                            onPlayPlaylist(primaryArtist[1], 0);
+                          } else {
+                            onPlaySong(primaryArtist[1][0]);
+                          }
+                        }}
+                        className="w-12 h-12 rounded-full bg-white hover:bg-neutral-200 text-black flex items-center justify-center shadow-xl active:scale-90 transition-transform cursor-pointer flex-shrink-0"
+                        title="Play Top Track"
+                      >
+                        <Play size={20} fill="currentColor" className="ml-0.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Top Songs by this Artist */}
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-white/40 px-1 mb-2">
+                      Top Songs by {primaryArtist[0]}
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 stagger-reveal">
+                      {primaryArtist[1].map((song, idx) => (
                         <div
-                          key={`${song.videoId}_${idx}`}
+                          key={`artist-song-${song.videoId}-${idx}`}
                           onClick={() => {
-                            if (onPlayPlaylist) {
-                              onPlayPlaylist(results, idx + 1);
+                            if (onPlayPlaylist && primaryArtist[1]?.length > 0) {
+                              onPlayPlaylist(primaryArtist[1], idx);
                             } else {
                               onPlaySong(song);
                             }
                           }}
-                          className={`p-2.5 sm:p-3 rounded-2xl flex items-center justify-between cursor-pointer transition-all ${
-                            isThisPlaying 
-                              ? 'bg-emerald-500/15 border border-emerald-500/30' 
-                              : 'liquid-glass-card hover:bg-white/10'
-                          }`}
+                          className="flex items-center gap-3 p-2.5 rounded-2xl liquid-glass-card hover:bg-white/10 cursor-pointer select-none transition-all active:scale-[0.98]"
                         >
-                          <div className="flex items-center gap-3 overflow-hidden pr-2">
-                            <div className="relative w-11 h-11 rounded-xl overflow-hidden flex-shrink-0 shadow">
-                              <img 
-                                src={getThumbnail(song)} 
-                                alt={song.name} 
-                                className="w-full h-full object-cover" 
-                              />
-                              {isThisPlaying && (
-                                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                  <span className="w-1 h-3 bg-emerald-400 rounded-full animate-bounce" />
-                                </div>
-                              )}
-                            </div>
-                            <div className="overflow-hidden">
-                              <h5 className={`text-xs sm:text-sm font-bold truncate ${isThisPlaying ? 'text-emerald-300' : 'text-white'}`}>
-                                {song.name}
-                              </h5>
-                              <p className="text-[11px] text-white/45 truncate mt-0.5">
-                                {getArtistName(song)}
-                              </p>
-                            </div>
+                          <span className="text-xs font-mono text-white/30 w-4 text-center">{idx + 1}</span>
+                          <div className="w-11 h-11 aspect-square rounded-xl overflow-hidden flex-shrink-0 shadow border border-white/10 bg-neutral-900 flex items-center justify-center">
+                            <img src={getThumbnail(song)} alt={song.name} className="w-full h-full object-cover object-center block" loading="lazy" />
                           </div>
-
-                          <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={() => toggleLike(song)}
-                              className="p-2 rounded-full text-white/40 hover:text-white cursor-pointer"
-                            >
-                              <Heart 
-                                size={16} 
-                                className={isLiked(song.videoId) ? "text-rose-500 fill-rose-500" : ""} 
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSongToAddToPlaylist(song)}
-                              className="p-2 rounded-full text-white/40 hover:text-white cursor-pointer"
-                            >
-                              <ListPlus size={16} />
-                            </button>
+                          <div className="flex-1 overflow-hidden">
+                            <p className="text-sm font-semibold text-white truncate">{song.name}</p>
+                            <p className="text-xs sm:text-sm text-white/75 truncate mt-1 font-medium">{getArtistName(song)}</p>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-
-          {activeFilter === 'artists' && (
-            <div className="space-y-4">
-              {primaryArtist ? (
-                <div className="liquid-glass-card rounded-3xl p-5 border border-emerald-500/30">
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-black text-2xl shadow-lg flex-shrink-0">
-                      <Mic2 size={28} />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold">Featured Artist</span>
-                      <h3 className="text-xl font-black text-white">{primaryArtist[0]}</h3>
-                      <p className="text-xs text-white/50 mt-0.5">{primaryArtist[1].length} tracks found</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-2 border-t border-white/10">
-                    {primaryArtist[1].map((s, idx) => (
-                      <div
-                        key={`${s.videoId}_artist_${idx}`}
-                        onClick={() => {
-                          if (onPlayPlaylist) {
-                            onPlayPlaylist(primaryArtist[1], idx);
-                          } else {
-                            onPlaySong(s);
-                          }
-                        }}
-                        className="p-2.5 rounded-2xl liquid-glass-pill hover:bg-white/10 flex items-center justify-between cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <img src={getThumbnail(s)} alt={s.name} className="w-9 h-9 rounded-lg object-cover" />
-                          <div className="overflow-hidden">
-                            <p className="text-xs font-bold text-white truncate">{s.name}</p>
-                            <p className="text-[10px] text-white/40 truncate">{getArtistName(s)}</p>
-                          </div>
-                        </div>
-                        <Play size={14} className="text-white/40 hover:text-white" fill="currentColor" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="py-12 text-center text-white/40 text-xs">No artists identified for this search.</div>
-              )}
-            </div>
-          )}
-
-          {activeFilter === 'playlists' && (
-            <div className="space-y-4">
-              {/* Online Community Playlists */}
-              {onlinePlaylists.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-2 px-1">Community Playlists</h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {onlinePlaylists.map((pl) => (
-                      <div
-                        key={pl.id}
-                        onClick={() => handleOpenPlaylist(pl)}
-                        className="liquid-glass-card rounded-2xl p-3 cursor-pointer group hover:border-emerald-500/40 flex flex-col justify-between"
-                      >
-                        <div className="aspect-square rounded-xl overflow-hidden mb-2 bg-neutral-900 relative">
-                          <img 
-                            src={pl.thumbnail || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&h=300&fit=crop'} 
-                            alt={pl.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
-                          />
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handlePlayEntirePlaylist(pl, false);
+                              if (onPlayPlaylist && primaryArtist[1]?.length > 0) {
+                                onPlayPlaylist(primaryArtist[1], idx);
+                              } else {
+                                onPlaySong(song);
+                              }
                             }}
-                            className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-emerald-500 text-black flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="p-2 text-white/40 hover:text-white"
                           >
-                            <Play size={14} fill="currentColor" className="ml-0.5" />
+                            <Play size={16} fill="currentColor" />
                           </button>
                         </div>
-                        <h4 className="text-xs font-bold text-white truncate">{pl.title}</h4>
-                        <p className="text-[10px] text-white/40 truncate mt-0.5">{pl.author || 'Playlist'}</p>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
-
-              {/* Matching Custom Playlists from User */}
-              {matchingCustomPlaylists.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-2 px-1">Your Custom Playlists</h3>
-                  <div className="space-y-2">
-                    {matchingCustomPlaylists.map((pl) => (
-                      <div
-                        key={pl.id}
-                        onClick={() => handleOpenPlaylist(pl)}
-                        className="liquid-glass-card rounded-2xl p-3 flex items-center justify-between cursor-pointer hover:bg-white/10"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-emerald-950/60 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                            <ListMusic size={18} />
-                          </div>
-                          <div>
-                            <h4 className="text-xs font-bold text-white">{pl.name}</h4>
-                            <p className="text-[10px] text-white/40">{pl.songs?.length || 0} tracks</p>
-                          </div>
-                        </div>
-                        <ChevronRight size={16} className="text-white/40" />
-                      </div>
-                    ))}
-                  </div>
+                </>
+              ) : (
+                <div className="py-16 text-center text-white/40 text-xs">
+                  No artist profiles found for "{query}".
                 </div>
               )}
             </div>
           )}
-        </div>
-      ) : hasSearched ? (
-        <div className="py-20 text-center text-white/40 text-xs">
-          No songs found for "{query}". Try a different spelling or artist name.
-        </div>
-      ) : (
-        /* Default Empty State: Show Synced Search History */
-        <div className="max-w-2xl mx-auto">
-          {searchHistory.length > 0 ? (
-            <div>
-              <div className="flex items-center justify-between mb-3 px-1">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-white/50 flex items-center gap-1.5">
-                  <History size={13} className="text-[#16a34a]" />
-                  <span>Recent Searches</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={clearGlobalSearchHistory}
-                  className="text-[11px] text-white/40 hover:text-rose-400 transition-colors cursor-pointer"
-                >
-                  Clear History
-                </button>
-              </div>
 
-              <div className="space-y-1">
-                {searchHistory.map((item) => (
-                  <div
-                    key={item}
-                    onClick={() => {
-                      setQuery(item);
-                      performSearch(item);
-                    }}
-                    className="p-2.5 rounded-xl liquid-glass-pill hover:bg-white/10 flex items-center justify-between text-xs text-white/80 cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Clock size={13} className="text-white/35 flex-shrink-0" />
-                      <span className="truncate group-hover:text-white font-medium">{item}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeSearchHistory(item);
-                      }}
-                      className="p-1 text-white/30 hover:text-rose-400 cursor-pointer"
-                      title="Remove from history"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+          {/* TAB 3: PLAYLISTS FILTER */}
+          {activeFilter === 'playlists' && (
+            <div data-reveal="up-sm" className="space-y-6">
+              {/* 1. Matching User Playlists */}
+              {matchingCustomPlaylists.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-white/60 px-1 mb-3">
+                    Your Library Playlists ({matchingCustomPlaylists.length})
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {matchingCustomPlaylists.map(pl => (
+                      <div
+                        key={pl.id}
+                        onClick={() => {
+                          if (pl.songs && pl.songs.length > 0) {
+                            if (onPlayPlaylist) {
+                              onPlayPlaylist(pl.songs, 0);
+                            } else {
+                              onPlaySong(pl.songs[0]);
+                            }
+                            showToast(`Playing playlist "${pl.name}"`);
+                          } else {
+                            showToast('Playlist is empty');
+                          }
+                        }}
+                        className="flex items-center justify-between p-3.5 rounded-2xl liquid-glass-card hover:bg-white/10 cursor-pointer transition-all active:scale-[0.98] group"
+                      >
+                        <div className="flex items-center gap-3.5 overflow-hidden">
+                          <div className="w-13 h-13 rounded-xl bg-gradient-to-tr from-[#991b1b]/40 to-[#15803d]/40 border border-white/15 flex items-center justify-center text-emerald-400 shadow flex-shrink-0">
+                            <ListMusic size={22} />
+                          </div>
+                          <div className="overflow-hidden">
+                            <p className="text-sm font-bold text-white truncate group-hover:text-white/90 transition-colors">{pl.name}</p>
+                            <p className="text-xs text-white/45 truncate mt-0.5">Your Playlist • {pl.songs?.length || 0} tracks</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="w-10 h-10 rounded-full liquid-segment-active text-white flex items-center justify-center hover:scale-105 active:scale-90 transition-all cursor-pointer flex-shrink-0"
+                          title="Play Playlist"
+                        >
+                          <Play size={16} fill="currentColor" className="ml-0.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
+              )}
+
+              {/* 2. YouTube Playlists from Search */}
+              <div>
+                <div className="flex items-center justify-between px-1 mb-3">
+                  <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-white/60 flex items-center gap-2">
+                    <ListMusic size={16} className="text-emerald-400" />
+                    <span>YouTube Playlists & Albums ({onlinePlaylists.length})</span>
+                  </h3>
+                  <span className="text-xs text-white/50 hidden sm:inline">Tap playlist to view full tracklist</span>
+                </div>
+
+                {onlinePlaylists.length === 0 ? (
+                  <div className="py-16 text-center text-white/50 text-sm">
+                    {loading ? 'Searching YouTube playlists...' : `No playlists found for "${query}". Try searching an artist or genre + playlist.`}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 stagger-reveal">
+                    {onlinePlaylists.map((pl) => (
+                      <div
+                        key={pl.id}
+                        onClick={() => openPlaylistModal(pl)}
+                        className="group flex flex-col justify-between p-3 rounded-2xl liquid-glass-card hover:bg-white/10 hover:border-emerald-500/40 cursor-pointer transition-all duration-300 active:scale-[0.98] border border-white/10 shadow-lg"
+                      >
+                        <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-neutral-950 mb-3 border border-white/10 shadow pointer-events-none">
+                          <img 
+                            src={pl.thumbnail} 
+                            alt={pl.title} 
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent opacity-80" />
+                          
+                          {/* Track count badge */}
+                          <div className="absolute bottom-2 right-2 px-2.5 py-0.5 rounded-md bg-black/80 backdrop-blur-md text-xs font-bold text-white flex items-center gap-1 border border-white/15">
+                            <ListMusic size={13} className="text-emerald-400" />
+                            <span>{pl.trackCount}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 overflow-hidden pointer-events-none">
+                          <h4 className="text-sm font-bold text-white line-clamp-2 leading-snug group-hover:text-white/90 transition-colors" title={pl.title}>
+                            {pl.title}
+                          </h4>
+                          <p className="text-xs text-white/60 truncate mt-1">
+                            {pl.author}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/10">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openPlaylistModal(pl);
+                            }}
+                            className="text-xs sm:text-sm font-bold text-white hover:text-white/80 flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <span>Open playlist</span>
+                            <ChevronRight size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePlayOnlinePlaylistAll(pl);
+                            }}
+                            className="px-3.5 py-1.5 rounded-full liquid-glass-pill hover:bg-white hover:text-black text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-90 cursor-pointer shadow-md"
+                            title="Play All"
+                          >
+                            <Play size={12} fill="currentColor" />
+                            <span>Play</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
+          )}
+
+        </div>
+      ) : hasSearched && query.trim() ? (
+        <div className="py-20 text-center text-white/50 space-y-2 animate-in fade-in">
+          <p className="text-base font-bold text-white">No results found for "{query}"</p>
+          <p className="text-xs text-white/40 max-w-xs mx-auto">
+            Try checking for spelling or searching with different artist, song, or album keywords.
+          </p>
+        </div>
+      ) : (
+        /* Empty State: Spotify-style Recents (played songs, X to remove, no + icon, Clear all at top right) */
+        <div className="py-1 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between mb-2 px-1">
+            <h3 className="text-[20px] font-bold text-white tracking-tight">
+              Recents
+            </h3>
+            {displayRecentSongs.length > 0 && (
+              <button
+                type="button"
+                onClick={clearRecentSongs}
+                className="text-[13px] font-semibold text-[#b3b3b3] hover:text-white active:scale-95 transition-all cursor-pointer px-2.5 py-1 rounded-full hover:bg-white/[0.08]"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+
+          {displayRecentSongs.length > 0 ? (
+            <div className="flex flex-col">
+              {displayRecentSongs.map((song, idx) => {
+                const isSelectedThis = currentSong?.videoId === song.videoId;
+                return (
+                  <div
+                    key={`${song.videoId}-${idx}`}
+                    style={{ animationDelay: `${Math.min(idx * 28, 220)}ms` }}
+                    onClick={() => {
+                      if (isSelectedThis && onPlayPause) {
+                        onPlayPause();
+                      } else {
+                        onPlaySong(song);
+                      }
+                    }}
+                    className="recents-row-enter flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-white/[0.06] active:bg-white/[0.1] cursor-pointer select-none transition-colors"
+                  >
+                    <div className="relative w-12 h-12 rounded-[6px] overflow-hidden flex-shrink-0 bg-neutral-900">
+                      <img
+                        src={getHighResThumbnail(song)}
+                        alt={song.name}
+                        className="w-full h-full object-cover object-center block"
+                        loading={idx < 8 ? 'eager' : 'lazy'}
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0 pr-2">
+                      <h4
+                        className={`text-[15px] font-medium truncate leading-snug ${
+                          isSelectedThis ? 'text-[#1ed760]' : 'text-white'
+                        }`}
+                      >
+                        {song.name}
+                      </h4>
+                      <p className="text-[13px] text-[#b3b3b3] truncate mt-0.5">
+                        Song • {getArtistName(song)}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => removeRecentSong(e, song.videoId)}
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-[#b3b3b3] hover:text-white hover:bg-white/[0.08] active:scale-90 transition-all cursor-pointer shrink-0"
+                      aria-label="Remove from recents"
+                      title="Remove"
+                    >
+                      <X size={20} strokeWidth={1.8} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
-            <div className="py-24 text-center text-white/30 text-xs">
-              <SearchIcon size={28} className="mx-auto mb-2 text-white/20" />
-              <p>Type any song, artist, album, or genre to start listening.</p>
+            <div className="py-16 flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 rounded-2xl bg-white/[0.06] flex items-center justify-center text-white/35 mb-3 border border-white/10">
+                <History size={20} />
+              </div>
+              <p className="text-sm font-semibold text-white/70">No Recent Songs</p>
+              <p className="text-xs text-[#b3b3b3] mt-1 max-w-xs">
+                Songs you play will appear here. Start typing above to search.
+              </p>
             </div>
           )}
         </div>
       )}
 
-      {/* Playlist View Modal (Portaled) */}
+      {/* Spotify-style Full-Screen Playlist Detail View */}
       {selectedPlaylist && createPortal(
-        <div 
-          className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-xl flex flex-col justify-end sm:justify-center items-center p-0 sm:p-4 animate-in fade-in duration-200"
-          onClick={() => setSelectedPlaylist(null)}
+        <div
+          className={`${inlineOverlayPos} flex flex-col text-white select-none overflow-y-auto no-scrollbar ${
+            isClosingPlaylist ? 'page-overlay-exit' : 'page-overlay-enter'
+          }`}
+          style={{
+            background:
+              'radial-gradient(100% 55% at 50% -6%, rgba(30, 215, 96, 0.28), transparent 72%), linear-gradient(180deg, #071911 0%, #050a08 32%, #000000 100%)'
+          }}
         >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg h-[85vh] sm:h-[80vh] bg-[#0c0d14] border border-white/15 rounded-t-[32px] sm:rounded-3xl p-5 flex flex-col shadow-2xl relative overflow-hidden text-white"
-          >
-            {/* Header info */}
-            <div className="flex items-start justify-between pb-4 border-b border-white/10 mb-3">
-              <div className="flex items-center gap-3.5 overflow-hidden">
-                <img 
-                  src={selectedPlaylist.thumbnail || (playlistSongs[0] ? getThumbnail(playlistSongs[0]) : 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&h=300&fit=crop')} 
-                  alt={selectedPlaylist.title || selectedPlaylist.name}
-                  className="w-14 h-14 rounded-2xl object-cover shadow-md flex-shrink-0" 
+          {/* Sticky Top Bar with Back Arrow */}
+          <div className="sticky top-0 z-20 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={closeSelectedPlaylist}
+              className="w-10 h-10 rounded-full bg-black/35 hover:bg-black/55 flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft size={22} />
+            </button>
+          </div>
+
+          <div className="px-4 max-w-3xl mx-auto w-full pb-44">
+            {/* Header Info */}
+            <div className="mt-2 mb-4">
+              <h2 className="text-[28px] sm:text-4xl font-black text-white leading-tight tracking-tight">
+                {selectedPlaylist.title}
+              </h2>
+              <p className="text-[13px] text-[#b3b3b3] font-medium mt-1">
+                {selectedPlaylist.author || 'YouTube'} • {selectedPlaylist.trackCount || `${playlistSongs.length} songs`}
+              </p>
+            </div>
+
+            {/* Action Row: In-playlist search beside Shuffle + Green Play */}
+            <div className="flex items-center justify-between gap-2.5 mb-5">
+              <div className="relative flex-1 min-w-0">
+                <SearchIcon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b3b3b3] pointer-events-none" />
+                <input
+                  type="text"
+                  value={playlistFilter}
+                  onChange={(e) => setPlaylistFilter(e.target.value)}
+                  placeholder="Search in playlist"
+                  className="w-full h-10 rounded-full bg-white/[0.1] hover:bg-white/[0.14] focus:bg-white/[0.16] text-white placeholder:text-[#b3b3b3] pl-9 pr-8 text-[13px] font-medium outline-none border border-white/10 transition-colors"
                 />
-                <div className="overflow-hidden">
-                  <h3 className="text-base font-bold text-white truncate">{selectedPlaylist.title || selectedPlaylist.name}</h3>
-                  <p className="text-xs text-white/50 truncate mt-0.5">
-                    {playlistSongs.length > 0 ? `${playlistSongs.length} tracks` : (selectedPlaylist.songCount ? `${selectedPlaylist.songCount} tracks` : 'Playlist')}
-                  </p>
-                </div>
+                {playlistFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setPlaylistFilter('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                    aria-label="Clear filter"
+                  >
+                    <X size={12} strokeWidth={2.5} />
+                  </button>
+                )}
               </div>
 
               <button
                 type="button"
-                onClick={() => setSelectedPlaylist(null)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                onClick={() => {
+                  if (onToggleShuffle) {
+                    onToggleShuffle();
+                  } else {
+                    handlePlayOnlinePlaylistAll(selectedPlaylist, true);
+                  }
+                }}
+                disabled={loadingPlaylist || playlistSongs.length === 0}
+                className={`w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 disabled:opacity-40 active:scale-90 transition-colors cursor-pointer shrink-0 ${
+                  isShuffle ? 'text-[#1ed760]' : 'text-white'
+                }`}
+                title="Shuffle"
               >
-                <X size={16} />
+                <Shuffle size={22} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePlayOnlinePlaylistAll(selectedPlaylist, isShuffle)}
+                disabled={loadingPlaylist || playlistSongs.length === 0}
+                className="w-12 h-12 rounded-full bg-[#1ed760] hover:bg-[#1fdf64] disabled:opacity-40 text-black flex items-center justify-center shadow-lg active:scale-95 transition-transform cursor-pointer shrink-0"
+                title="Play All"
+              >
+                <Play size={22} fill="currentColor" className="ml-0.5 text-black" />
               </button>
             </div>
 
-            {/* Quick Play & Shuffle Buttons */}
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <button
-                type="button"
-                onClick={() => handlePlayEntirePlaylist(selectedPlaylist, false)}
-                disabled={loadingPlaylist || playlistSongs.length === 0}
-                className="py-2 px-3 rounded-xl bg-white hover:bg-neutral-200 text-black font-bold text-xs flex items-center justify-center gap-1.5 shadow active:scale-95 transition-transform disabled:opacity-40 cursor-pointer"
-              >
-                <Play size={13} fill="currentColor" />
-                <span>Play All</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePlayEntirePlaylist(selectedPlaylist, true)}
-                disabled={loadingPlaylist || playlistSongs.length === 0}
-                className="py-2 px-3 rounded-xl liquid-glass-pill hover:bg-white/15 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-transform disabled:opacity-40 cursor-pointer"
-              >
-                <Shuffle size={13} />
-                <span>Shuffle</span>
-              </button>
-            </div>
-
-            {/* Tracklist */}
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 no-scrollbar">
+            {/* Track List */}
+            <div className="flex flex-col">
               {loadingPlaylist ? (
-                <div className="py-20 text-center text-white/40 text-xs flex flex-col items-center">
-                  <Loader2 size={24} className="animate-spin mb-2 text-[#16a34a]" />
-                  <span>Loading playlist tracks...</span>
+                <div className="space-y-3 py-4">
+                  <div className="flex items-center justify-center gap-2 text-[#b3b3b3] text-xs font-medium py-1">
+                    <Loader2 size={16} className="animate-spin text-[#1ed760]" />
+                    <span>Loading tracks...</span>
+                  </div>
+                  {[1, 2, 3, 4, 5, 6].map((idx) => (
+                    <div key={idx} className="flex items-center gap-3 py-2 animate-pulse">
+                      <div className="w-12 h-12 bg-white/10 rounded-[6px] flex-shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 bg-white/10 rounded w-3/4" />
+                        <div className="h-3 bg-white/5 rounded w-1/3" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : playlistSongs.length === 0 ? (
-                <div className="py-20 text-center text-white/40 text-xs">No tracks in this playlist.</div>
+                <div className="py-16 text-center text-[#b3b3b3] text-sm">
+                  No tracks available in this playlist.
+                </div>
               ) : (
-                playlistSongs.map((track, idx) => {
-                  const isTrackPlaying = currentSong?.videoId === track.videoId && isPlaying;
+                playlistSongs
+                  .filter((s) => {
+                    const q = playlistFilter.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (s.name || '').toLowerCase().includes(q) ||
+                      (getArtistName(s) || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((song, idx) => {
+                  const isCurrent = currentSong?.videoId === song.videoId;
+                  const isPlayingNow = isCurrent && isPlaying;
                   return (
                     <div
-                      key={`${track.videoId}_${idx}`}
+                      key={`${song.videoId}-${idx}`}
                       onClick={() => {
-                        if (onPlayPlaylist) {
+                        if (isCurrent && onPlayPause) {
+                          onPlayPause();
+                        } else if (onPlayPlaylist) {
                           onPlayPlaylist(playlistSongs, idx);
                         } else {
-                          onPlaySong(track);
+                          onPlaySong(song);
                         }
                       }}
-                      className={`p-2.5 rounded-2xl flex items-center justify-between cursor-pointer transition-all ${
-                        isTrackPlaying 
-                          ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300' 
-                          : 'liquid-glass-pill hover:bg-white/10 text-white'
-                      }`}
+                      className="flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-white/[0.06] active:bg-white/[0.1] cursor-pointer select-none transition-colors"
                     >
-                      <div className="flex items-center gap-3 overflow-hidden pr-2">
-                        <span className="text-xs font-mono text-white/30 w-5 text-center flex-shrink-0">
-                          {idx + 1}
-                        </span>
-                        <img 
-                          src={getThumbnail(track)} 
-                          alt={track.name} 
-                          className="w-10 h-10 rounded-xl object-cover flex-shrink-0"
+                      <div className="relative w-12 h-12 rounded-[6px] overflow-hidden flex-shrink-0 bg-neutral-900">
+                        <img
+                          src={getHighResThumbnail(song)}
+                          alt={song.name}
+                          className="w-full h-full object-cover object-center block"
+                          loading="lazy"
                         />
-                        <div className="overflow-hidden">
-                          <h5 className="text-xs font-bold truncate">{track.name}</h5>
-                          <p className="text-[11px] text-white/40 truncate mt-0.5">{getArtistName(track)}</p>
-                        </div>
+                        {isPlayingNow && (
+                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                            <div className="flex items-end gap-[2.5px] h-4">
+                              <span className="w-[2.5px] bg-[#1ed760] rounded-full animate-eq-1" />
+                              <span className="w-[2.5px] bg-[#1ed760] rounded-full animate-eq-2" />
+                              <span className="w-[2.5px] bg-[#1ed760] rounded-full animate-eq-3" />
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (onPlayPlaylist) {
-                              onPlayPlaylist(playlistSongs, idx);
-                            } else {
-                              onPlaySong(track);
-                            }
-                          }}
-                          className="w-8 h-8 rounded-full bg-white/10 hover:bg-emerald-500 text-white hover:text-black flex items-center justify-center transition-all cursor-pointer"
-                          title="Play Track"
-                        >
-                          <Play size={14} fill="currentColor" className="ml-0.5" />
-                        </button>
+                      <div className="flex-1 min-w-0 pr-1">
+                        <p className={`text-[15px] font-medium truncate leading-snug ${isCurrent ? 'text-[#1ed760]' : 'text-white'}`}>
+                          {song.name}
+                        </p>
+                        <p className="text-[13px] text-[#b3b3b3] truncate mt-0.5">
+                          {getArtistName(song)}
+                        </p>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOptionsSong(song);
+                        }}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-[#b3b3b3] hover:text-white active:scale-90 transition-colors cursor-pointer flex-shrink-0"
+                        aria-label="Track options"
+                      >
+                        <MoreVertical size={18} />
+                      </button>
                     </div>
                   );
                 })
@@ -913,8 +1177,16 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
             </div>
           </div>
         </div>,
-        document.body
+        inlinePortalTarget
       )}
+
+      {/* Half-Screen Track Options Bottom Sheet */}
+      <TrackOptionsSheet
+        song={optionsSong}
+        onClose={() => setOptionsSong(null)}
+        onAddToPlaylist={(s) => setSongToAddToPlaylist(s)}
+        onShowToast={showToast}
+      />
 
       {/* Add To Playlist Modal */}
       {songToAddToPlaylist && createPortal(
@@ -934,9 +1206,9 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
               <button 
                 type="button"
                 onClick={() => setSongToAddToPlaylist(null)}
-                className="p-1 rounded-full text-white/40 hover:text-white"
+                className="w-10 h-10 rounded-full liquid-glass-pill flex items-center justify-center text-white/70 hover:text-white transition-all active:scale-90 cursor-pointer"
               >
-                <X size={18} />
+                <X size={20} className="w-5 h-5 shrink-0" strokeWidth={2.5} />
               </button>
             </div>
 
@@ -948,7 +1220,7 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
               />
               <div className="overflow-hidden">
                 <p className="text-white text-xs font-semibold truncate">{songToAddToPlaylist.name}</p>
-                <p className="text-white/40 text-[11px] truncate mt-0.5">{getArtistName(songToAddToPlaylist)}</p>
+                <p className="text-white/75 text-xs sm:text-sm truncate mt-1 font-medium">{getArtistName(songToAddToPlaylist)}</p>
               </div>
             </div>
 
@@ -974,18 +1246,18 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
                         showToast(`Added to "${pl.name}"`);
                         setSongToAddToPlaylist(null);
                       }}
-                      className="w-full p-3 rounded-2xl liquid-glass-pill flex items-center justify-between text-left hover:border-emerald-500/40 transition-all cursor-pointer group"
+                      className="w-full p-3 rounded-2xl liquid-glass-pill flex items-center justify-between text-left hover:border-white/40 transition-all cursor-pointer group"
                     >
-                      <span className="text-xs font-bold text-white group-hover:text-emerald-400 truncate">
+                      <span className="text-xs font-bold text-white group-hover:text-white/80 truncate">
                         {pl.name}
                       </span>
                       {alreadyIn ? (
-                        <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
-                          <Check size={12} /> In Playlist
+                        <span className="text-xs text-white font-bold flex items-center gap-1.5">
+                          <Check size={14} /> In Playlist
                         </span>
                       ) : (
-                        <span className="text-[10px] text-white/40 group-hover:text-white flex items-center gap-1">
-                          <Plus size={12} /> Add
+                        <span className="text-xs text-white/50 group-hover:text-white flex items-center gap-1.5 font-medium">
+                          <Plus size={14} /> Add
                         </span>
                       )}
                     </button>
@@ -1000,8 +1272,8 @@ export const Search: React.FC<SearchProps> = ({ onPlaySong, onPlayPlaylist, curr
 
       {/* Floating Animated Toast */}
       {toastMessage && (
-        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-neutral-900/90 border border-emerald-500/50 shadow-2xl backdrop-blur-xl flex items-center gap-2 text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check size={14} className="text-emerald-400" />
+        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-neutral-900/90 border border-white/20 shadow-2xl backdrop-blur-xl flex items-center gap-2 text-white text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <Check size={14} className="text-white" />
           <span>{toastMessage}</span>
         </div>
       )}

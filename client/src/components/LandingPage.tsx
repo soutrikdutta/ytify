@@ -1,211 +1,375 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Sparkles, Headphones, ShieldCheck, Zap } from 'lucide-react';
+import { isAndroidApp } from '../api';
+import {
+  Headphones,
+  ShieldCheck,
+  Zap,
+  Smartphone,
+  MonitorDown,
+  ArrowRight,
+  CheckCircle2
+} from 'lucide-react';
+import { LoginTransition } from './LoginTransition';
+import { AuthModal } from './AuthModal';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export const LandingPage: React.FC = () => {
-  const { signInWithGoogle, continueAsGuest } = useAuth();
+  const { signInWithGoogle } = useAuth();
+  const isApk = isAndroidApp();
   const [isAuthorizing, setIsAuthorizing] = useState(false);
+  const [showTransition, setShowTransition] = useState(false);
+  const [transitionStatus, setTransitionStatus] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handleNativeCancel = () => {
+      setIsAuthorizing(false);
+      setShowTransition(false);
+    };
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('ytify_native_google_cancel', handleNativeCancel);
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => {
+      window.removeEventListener('ytify_native_google_cancel', handleNativeCancel);
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleDownloadForWindows = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        await deferredPrompt.userChoice;
+      } finally {
+        setDeferredPrompt(null);
+      }
+      return;
+    }
+
+    // Fallback: download a Windows .url desktop shortcut pointing to the web app
+    const appUrl = window.location.origin || 'https://soutrik-ytify.vercel.app';
+    const shortcutContent = `[InternetShortcut]\r\nURL=${appUrl}\r\n`;
+    const blob = new Blob([shortcutContent], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Ytify.url';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const handleGoogleSignIn = async () => {
     setErrorMessage(null);
     setIsAuthorizing(true);
+
+    const hasNativeBridge =
+      ((window as any).AndroidBridge && typeof (window as any).AndroidBridge.requestGoogleSignIn === 'function') ||
+      ((window as any).YtifyAndroid && typeof (window as any).YtifyAndroid.requestGoogleSignIn === 'function');
+
+    if (hasNativeBridge) {
+      try {
+        if ((window as any).AndroidBridge?.requestGoogleSignIn) {
+          (window as any).AndroidBridge.requestGoogleSignIn();
+        } else {
+          (window as any).YtifyAndroid.requestGoogleSignIn();
+        }
+        setTimeout(() => setIsAuthorizing(false), 4000);
+        return;
+      } catch (nativeErr) {
+        console.warn('Native Google Sign-In call failed, falling back to web popup:', nativeErr);
+      }
+    }
+
     try {
       await signInWithGoogle();
-      setIsAuthorizing(false);
+      setTransitionStatus('Welcome to Ytify');
+      setShowTransition(true);
+      setTimeout(() => {
+        setIsAuthorizing(false);
+        setShowTransition(false);
+      }, 1500);
     } catch (err: any) {
       setIsAuthorizing(false);
+      setShowTransition(false);
       console.error('Google Sign-In Error:', err);
       if (err.code === 'auth/unauthorized-domain') {
-        setErrorMessage(
-          'Please ensure soutrik-ytify.vercel.app is authorized in Firebase Console -> Authentication -> Settings.'
-        );
+        setErrorMessage('Please ensure soutrik-ytify.vercel.app is authorized in Firebase Console.');
+      } else if (err.code === 'auth/popup-blocked') {
+        setErrorMessage('Popup blocked by browser. Please enable popups or continue as guest.');
+        setIsAuthModalOpen(true);
       } else if (err.code !== 'auth/popup-closed-by-user') {
-        setErrorMessage(err.message || 'Failed to sign in with Google. Please try again.');
+        setIsAuthModalOpen(true);
       }
     }
   };
 
+  const GoogleIcon = () => (
+    <svg className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z" />
+      <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.03 0 12s.45 3.82 1.25 5.42l4.03-3.15z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" />
+    </svg>
+  );
+
   return (
-    <div className="relative min-h-screen w-full bg-[#030307] text-white flex flex-col justify-between overflow-hidden select-none">
-      {/* 120FPS GPU Ambient Background Glows */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        {/* Deep Ruby Glow */}
-        <div 
-          className="absolute -top-32 -left-32 w-[520px] h-[520px] rounded-full opacity-35 filter blur-[120px] animate-pulse"
-          style={{ background: 'radial-gradient(circle, #b91c1c 0%, rgba(185, 28, 28, 0.1) 70%, transparent 100%)', animationDuration: '7s' }}
+    <>
+      {showTransition && (
+        <LoginTransition
+          isActive={showTransition}
+          statusText={transitionStatus}
+          onComplete={() => setShowTransition(false)}
         />
-        {/* Emerald Glow */}
-        <div 
-          className="absolute top-1/3 -right-32 w-[540px] h-[540px] rounded-full opacity-30 filter blur-[130px] animate-pulse"
-          style={{ background: 'radial-gradient(circle, #15803d 0%, rgba(21, 128, 61, 0.1) 70%, transparent 100%)', animationDuration: '9s' }}
-        />
-        {/* Subtle Violet Center Aura */}
-        <div 
-          className="absolute bottom-10 left-1/2 -translate-x-1/2 w-[600px] h-[350px] rounded-full opacity-25 filter blur-[140px]"
-          style={{ background: 'radial-gradient(circle, #431407 0%, #1e1b4b 60%, transparent 100%)' }}
-        />
-      </div>
+      )}
 
-      {/* Top Bar Branding */}
-      <header className="relative z-10 w-full max-w-5xl mx-auto px-6 pt-8 pb-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="relative w-9 h-9 rounded-full overflow-hidden shadow-[0_0_20px_rgba(21,128,61,0.4)] border border-white/10">
-            <img 
-              src="/ytify-icon.png" 
-              alt="ytify logo" 
-              className="w-full h-full object-cover filter contrast-125 brightness-95" 
-            />
+      {isApk ? (
+        /* NATIVE APK LOGIN SCREEN (Unchanged) */
+        <div className="relative min-h-[100dvh] w-full bg-[#000000] text-white flex flex-col justify-between items-center px-6 py-10 sm:py-14 select-none overflow-hidden font-sans">
+          <div className="w-full flex justify-center pt-2 z-10">
+            <span className="text-xs uppercase tracking-[0.25em] font-semibold text-white/40">
+              Ytify Music
+            </span>
           </div>
-          <span className="font-black text-2xl tracking-tighter flex items-baseline leading-none">
-            <span className="text-[#dc2626] drop-shadow-[0_0_12px_rgba(220,38,38,0.4)]">yt</span>
-            <span className="text-[#16a34a] drop-shadow-[0_0_12px_rgba(22,163,74,0.4)]">ify</span>
-          </span>
-        </div>
 
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full liquid-glass-pill border border-white/10 text-[11px] text-white/70 font-semibold tracking-wide">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-          <span>Dolby Atmos Live</span>
-        </div>
-      </header>
-
-      {/* Hero Showcase Center Content */}
-      <main className="relative z-10 w-full max-w-lg mx-auto px-6 py-6 flex flex-col items-center text-center my-auto">
-        {/* Hero Glowing Brand Logo Emblem */}
-        <div className="relative mb-6 group">
-          {/* Ambient Outer Halo */}
-          <div className="absolute -inset-4 rounded-full bg-gradient-to-tr from-[#dc2626]/40 via-[#16a34a]/40 to-transparent blur-2xl opacity-75 group-hover:opacity-100 transition-opacity duration-700 animate-pulse" />
-          
-          {/* Concentric Glass Ring */}
-          <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl p-1.5 liquid-glass-dock border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex items-center justify-center transform group-hover:scale-105 transition-transform duration-500 ease-out">
-            <div className="w-full h-full rounded-[22px] overflow-hidden relative shadow-inner bg-black/40">
-              <img 
-                src="/ytify-icon.png" 
-                alt="ytify emblem" 
-                className="w-full h-full object-cover scale-105 filter contrast-115 brightness-95"
-              />
-              {/* Refraction highlight */}
-              <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
+          <div className="flex flex-col items-center justify-center text-center my-auto px-4 z-10 max-w-sm">
+            <div className="relative mb-7">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-neutral-900 border border-white/15 p-4 flex items-center justify-center relative overflow-hidden">
+                <img
+                  src="/ytify-icon.png"
+                  alt="Ytify"
+                  className="w-full h-full object-contain"
+                />
+              </div>
             </div>
+
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-tight mb-3">
+              Millions of songs.
+              <br />
+              <span className="text-white">Free on Ytify.</span>
+            </h1>
+
+            <p className="text-sm text-neutral-400 max-w-xs font-normal">
+              Stream all your favorites, discover new tracks, and build your library in crystal clear audio.
+            </p>
+
+            {errorMessage && (
+              <div className="mt-4 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs text-center">
+                {errorMessage}
+              </div>
+            )}
           </div>
 
-          {/* Equalizer Wave Indicator */}
-          <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 shadow-lg flex items-center gap-1">
-            <div className="w-1 h-3 bg-red-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-            <div className="w-1 h-4 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-            <div className="w-1 h-2.5 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-            <div className="w-1 h-4 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: '450ms' }} />
-            <div className="w-1 h-3 bg-red-400 rounded-full animate-bounce" style={{ animationDelay: '600ms' }} />
+          <div className="w-full max-w-sm flex flex-col gap-4 z-10 pb-6">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isAuthorizing}
+              className="w-full h-13 py-3.5 px-6 rounded-full bg-white text-black font-bold text-sm sm:text-base flex items-center justify-center gap-3 hover:bg-neutral-100 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+            >
+              <GoogleIcon />
+              <span>{isAuthorizing ? 'Signing in with Google...' : 'Continue with Google'}</span>
+            </button>
+            <p className="text-[11px] text-neutral-500 text-center leading-relaxed px-4 pt-1">
+              By continuing, you agree to Ytify's Terms of Service and Privacy Policy.
+            </p>
           </div>
         </div>
+      ) : (
+        /* REDESIGNED MODERN BROWSER LANDING PAGE (Responsive Desktop + Mobile) */
+        <div
+          className="relative min-h-[100dvh] w-full overflow-x-hidden text-white font-sans antialiased"
+          style={{
+            background:
+              'radial-gradient(90% 55% at 50% -10%, rgba(30, 215, 96, 0.18), transparent 65%), linear-gradient(180deg, #071911 0%, #050a08 38%, #000000 100%)'
+          }}
+        >
+          {/* FLOATING GLASS HEADER */}
+          <header className="sticky top-0 z-40 w-full border-b border-white/[0.06] bg-black/45 backdrop-blur-xl">
+            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+              <a href="#" className="flex items-center gap-2.5 group">
+                <img
+                  src="/ytify-icon.png"
+                  alt="Ytify"
+                  className="h-8 w-8 rounded-full object-cover ring-1 ring-white/15"
+                />
+                <span className="text-lg font-black tracking-tight text-white">
+                  Ytify
+                </span>
+              </a>
 
-        {/* Brand Headline */}
-        <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white mb-2 leading-tight">
-          Music Without <span className="bg-gradient-to-r from-red-500 via-rose-400 to-emerald-400 bg-clip-text text-transparent">Limits</span>
-        </h1>
-        
-        <p className="text-sm sm:text-base text-white/65 max-w-sm mb-7 leading-relaxed font-normal">
-          Stream over 100 million songs, high-res audio videos, curated mixes, and Dolby Atmos audio directly on Ytify.
-        </p>
+              <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-white/65">
+                <a href="#features" className="hover:text-white transition-colors">Features</a>
+              </nav>
 
-        {/* Highlighting Feature Pills */}
-        <div className="grid grid-cols-2 gap-2.5 w-full max-w-sm mb-8">
-          <div className="p-3 rounded-2xl liquid-glass-pill border border-white/10 flex items-center gap-2.5 text-left bg-white/[0.03]">
-            <div className="w-7 h-7 rounded-xl bg-red-500/20 text-red-400 flex items-center justify-center flex-shrink-0">
-              <Headphones size={15} />
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isAuthorizing}
+                  className="hidden md:inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-4 py-2 text-[13px] font-semibold text-white transition-colors cursor-pointer"
+                >
+                  <span>Sign in</span>
+                </button>
+              </div>
             </div>
-            <div>
-              <p className="text-[12px] font-bold text-white leading-tight">Dolby Atmos</p>
-              <p className="text-[10px] text-white/50 leading-none mt-0.5">3D Spatial sound</p>
-            </div>
-          </div>
+          </header>
 
-          <div className="p-3 rounded-2xl liquid-glass-pill border border-white/10 flex items-center gap-2.5 text-left bg-white/[0.03]">
-            <div className="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
-              <Zap size={15} />
-            </div>
-            <div>
-              <p className="text-[12px] font-bold text-white leading-tight">Zero Audio Ads</p>
-              <p className="text-[10px] text-white/50 leading-none mt-0.5">Nonstop playback</p>
-            </div>
-          </div>
+          {/* HERO SECTION */}
+          <main className="mx-auto max-w-6xl px-5 sm:px-8 pt-16 sm:pt-24 pb-20">
+            <section className="max-w-3xl mx-auto text-center">
+              <h1 className="text-[clamp(2.5rem,6.5vw,4.5rem)] font-black leading-[1.03] tracking-[-0.04em] text-white">
+                Music, stripped of
+                <br />
+                <span className="text-[#1ed760]">all the noise.</span>
+              </h1>
 
-          <div className="p-3 rounded-2xl liquid-glass-pill border border-white/10 flex items-center gap-2.5 text-left bg-white/[0.03]">
-            <div className="w-7 h-7 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0">
-              <Sparkles size={15} />
-            </div>
-            <div>
-              <p className="text-[12px] font-bold text-white leading-tight">Smart Mixes</p>
-              <p className="text-[10px] text-white/50 leading-none mt-0.5">Tailored for you</p>
-            </div>
-          </div>
+              <p className="mt-5 max-w-xl mx-auto text-[15px] sm:text-[17px] leading-relaxed text-white/65">
+                Stream millions of official studio tracks with synced lyrics, instant playlist imports from Spotify &amp; YouTube Music, and smooth background playback.
+              </p>
 
-          <div className="p-3 rounded-2xl liquid-glass-pill border border-white/10 flex items-center gap-2.5 text-left bg-white/[0.03]">
-            <div className="w-7 h-7 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center flex-shrink-0">
-              <ShieldCheck size={15} />
+              {errorMessage && (
+                <div className="mt-5 max-w-md mx-auto rounded-xl border border-rose-500/30 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-200">
+                  {errorMessage}
+                </div>
+              )}
+
+              <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+                {/* Desktop only: Continue with Google */}
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isAuthorizing}
+                  className="hidden md:flex w-full sm:w-auto h-12 px-6 rounded-full bg-white hover:bg-neutral-200 text-black text-[14px] font-bold items-center justify-center gap-2.5 transition-transform active:scale-95 cursor-pointer disabled:opacity-60"
+                >
+                  <GoogleIcon />
+                  <span>{isAuthorizing ? 'Signing in...' : 'Continue with Google'}</span>
+                  <ArrowRight size={15} className="ml-0.5 opacity-70" />
+                </button>
+
+                {/* Desktop only: Download for Windows (installs PWA or downloads shortcut) */}
+                <button
+                  type="button"
+                  onClick={handleDownloadForWindows}
+                  style={{
+                    background: 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 100%)',
+                    backdropFilter: 'blur(24px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -1px 0 rgba(255,255,255,0.12), 0 12px 32px rgba(0,0,0,0.35)'
+                  }}
+                  className="hidden md:flex w-full sm:w-auto h-12 px-7 rounded-full border border-white/35 hover:border-white/50 text-white text-[14px] font-semibold items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                >
+                  <MonitorDown size={16} />
+                  <span>Download for Windows</span>
+                </button>
+
+                {/* Mobile only: iOS clear white liquid glass Download APK button */}
+                <a
+                  href="/ytify-v3.4.3.apk"
+                  download="ytify-v3.4.3.apk"
+                  style={{
+                    background: 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 100%)',
+                    backdropFilter: 'blur(24px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -1px 0 rgba(255,255,255,0.12), 0 12px 32px rgba(0,0,0,0.35)'
+                  }}
+                  className="flex md:hidden w-full sm:w-auto h-12 px-7 rounded-full border border-white/35 hover:border-white/50 text-white text-[14px] font-semibold items-center justify-center gap-2 transition-all active:scale-95"
+                >
+                  <Smartphone size={16} />
+                  <span>Download APK (v3.4.3)</span>
+                </a>
+              </div>
+
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12px] font-medium text-white/45">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-[#1ed760]" /> Zero ads
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-[#1ed760]" /> Synced lyrics
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-[#1ed760]" /> Cloud-synced library
+                </span>
+              </div>
+            </section>
+
+            {/* FEATURES GRID */}
+            <section id="features" className="mt-24 sm:mt-28">
+              <div className="text-center max-w-2xl mx-auto mb-12">
+                <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+                  Everything you expect from a modern player.
+                </h2>
+                <p className="mt-3 text-sm sm:text-base text-white/55">
+                  Fast, clean, and thoughtfully designed for listeners who care about sound and speed.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                <div className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 sm:p-7">
+                  <div className="h-11 w-11 rounded-2xl bg-[#1ed760]/15 text-[#1ed760] flex items-center justify-center mb-5">
+                    <Headphones size={21} />
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Studio-Grade Audio</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/55">
+                    YouTube Music is set as the default source so official studio tracks rank first with rich, balanced audio.
+                  </p>
+                </div>
+
+                <div className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 sm:p-7">
+                  <div className="h-11 w-11 rounded-2xl bg-sky-400/15 text-sky-300 flex items-center justify-center mb-5">
+                    <Zap size={21} />
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Full Playlist Imports</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/55">
+                    Paste any Spotify or YouTube Music playlist link and bring over every single track — even 250+ song playlists.
+                  </p>
+                </div>
+
+                <div className="rounded-3xl border border-white/[0.08] bg-white/[0.03] p-6 sm:p-7">
+                  <div className="h-11 w-11 rounded-2xl bg-purple-400/15 text-purple-300 flex items-center justify-center mb-5">
+                    <ShieldCheck size={21} />
+                  </div>
+                  <h3 className="text-lg font-bold text-white">Synced Across Devices</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/55">
+                    Sign in with Google to keep your liked songs, playlists, listening stats, and history synced seamlessly.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </main>
+
+          {/* FOOTER */}
+          <footer className="border-t border-white/[0.07] py-8 px-5 sm:px-8">
+            <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/45">
+              <div className="flex items-center gap-2">
+                <img src="/ytify-icon.png" alt="" className="h-5 w-5 rounded-full object-cover" />
+                <span>&copy; {CURRENT_YEAR} Ytify. Built by Soutrik.</span>
+              </div>
+              <div className="flex items-center gap-6">
+                <a href="#features" className="hover:text-white transition-colors">Features</a>
+                <a
+                  href="https://soutrik.xyz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  soutrik.xyz
+                </a>
+              </div>
             </div>
-            <div>
-              <p className="text-[12px] font-bold text-white leading-tight">Synced Cloud</p>
-              <p className="text-[10px] text-white/50 leading-none mt-0.5">Playlists & history</p>
-            </div>
-          </div>
+          </footer>
         </div>
+      )}
 
-        {/* Error notification if any */}
-        {errorMessage && (
-          <div className="w-full max-w-sm mb-4 p-3.5 rounded-2xl bg-red-500/15 border border-red-500/30 text-red-200 text-xs text-left leading-relaxed">
-            {errorMessage}
-          </div>
-        )}
-
-        {/* ONLY SIGN IN WITH GOOGLE BUTTON (PLUS DOWNLOAD APK ON WEB) */}
-        <div className="w-full max-w-sm flex flex-col gap-2.5">
-          <button
-            onClick={handleGoogleSignIn}
-            disabled={isAuthorizing}
-            className="w-full py-4 px-6 rounded-2xl bg-white hover:bg-neutral-100 text-neutral-900 font-bold text-base flex items-center justify-center gap-3.5 shadow-[0_10px_30px_rgba(255,255,255,0.18)] active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-60 relative overflow-hidden group"
-          >
-            {/* Specular sheen effect on hover */}
-            <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-black/5 to-transparent pointer-events-none" />
-
-            {/* Authentic Google Multi-Color SVG Logo */}
-            <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>{isAuthorizing ? 'Signing in with Google...' : 'Sign in with Google'}</span>
-          </button>
-
-          {/* Quick Instant Guest Access on Web & Desktop */}
-          <button
-            type="button"
-            onClick={continueAsGuest}
-            className="w-full py-3 px-6 rounded-2xl liquid-glass-pill hover:bg-white/10 text-white/70 hover:text-white font-medium text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer border border-white/10"
-          >
-            <Sparkles size={14} className="text-emerald-400" />
-            <span>Continue as Guest • Listen Instantly</span>
-          </button>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="relative z-10 w-full max-w-5xl mx-auto px-6 py-6 text-center text-[11px] text-white/40">
-        <p>Ytify is built for pure, high-fidelity music streaming and Dolby Atmos sound.</p>
-      </footer>
-    </div>
+      <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+    </>
   );
 };
