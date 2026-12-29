@@ -10,6 +10,7 @@ import {
   MonitorDown,
   ArrowRight,
   CheckCircle2,
+  Download,
   X
 } from 'lucide-react';
 import { LoginTransition } from './LoginTransition';
@@ -26,6 +27,15 @@ export const LandingPage: React.FC = () => {
   const [transitionStatus, setTransitionStatus] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [activePreviewImg, setActivePreviewImg] = useState<string | null>(null);
+
+  const previewScreenshots = [
+    { src: '/preview/preview-home.jpg', alt: 'Ytify Home Feed' },
+    { src: '/preview/preview-player.jpg', alt: 'Ytify Now Playing & Lyrics' },
+    { src: '/preview/preview-search.jpg', alt: 'Ytify Search' },
+    { src: '/preview/preview-library.jpg', alt: 'Ytify Library' },
+    { src: '/preview/preview-premium.jpg', alt: 'Ytify Premium' }
+  ];
 
   useEffect(() => {
     const handleNativeCancel = () => {
@@ -159,14 +169,156 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        /* REDESIGNED MODERN BROWSER LANDING PAGE (Responsive Desktop + Mobile) */
-        <div
-          className="relative min-h-[100dvh] w-full overflow-x-hidden text-white font-sans antialiased"
-          style={{
-            background:
-              'radial-gradient(90% 55% at 50% -10%, rgba(30, 215, 96, 0.18), transparent 65%), linear-gradient(180deg, #071911 0%, #050a08 38%, #000000 100%)'
-          }}
-        >
+        /* REDESIGNED BROWSER LANDING PAGE: Play Store-style Mobile + Clean Desktop */
+        <>
+          {/* MOBILE VIEW (md:hidden): Google Play Store-style app page */}
+          <div
+            className="md:hidden relative min-h-[100dvh] w-full text-white font-sans antialiased overflow-x-hidden pb-12 px-5 pt-10 select-none"
+            style={{
+              background:
+                'radial-gradient(95% 50% at 50% -8%, rgba(30, 215, 96, 0.22), transparent 65%), radial-gradient(70% 45% at 85% 65%, rgba(16, 145, 72, 0.12), transparent 70%), linear-gradient(180deg, #071911 0%, #050a08 42%, #000000 100%)'
+            }}
+          >
+            {/* App Icon + Title + Developer */}
+            <div className="flex items-start gap-5">
+              <div className="w-[74px] h-[74px] rounded-[18px] bg-[#1e1e1e] border border-white/10 p-2.5 flex items-center justify-center flex-shrink-0 shadow-lg overflow-hidden">
+                <img
+                  src="/ytify-icon.png"
+                  alt="Ytify"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <h1 className="text-[24px] font-semibold leading-[1.18] tracking-tight text-white">
+                  Ytify - Music
+                </h1>
+                <p className="text-[14px] font-medium text-[#a8c7fa] mt-1">
+                  built by :- SOUTRIK
+                </p>
+                <p className="text-[12px] text-[#b3b3b3] mt-0.5">
+                  Ad-free • High quality audio
+                </p>
+              </div>
+            </div>
+
+            {/* Stats Row (Rating | Size/Version) */}
+            <div className="mt-7 flex items-center justify-around py-2">
+              <div className="flex flex-col items-center">
+                <div className="flex items-center gap-1 text-[15px] font-semibold text-white">
+                  <span>100M+</span>
+                </div>
+                <span className="text-[12px] text-[#b3b3b3] mt-0.5">
+                  Songs
+                </span>
+              </div>
+
+              <div className="h-7 w-px bg-white/15" />
+
+              <div className="flex flex-col items-center">
+                <Download size={16} className="text-white/90" />
+                <span className="text-[12px] text-[#b3b3b3] mt-1">
+                  6.9 MB
+                </span>
+              </div>
+            </div>
+
+            {/* Full-width glossy blue/cyan liquid glass Download APK button */}
+            <div className="mt-5">
+              <a
+                href="/ytify-v3.4.3.apk"
+                download="ytify-v3.4.3.apk"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(168, 224, 255, 0.36) 0%, rgba(28, 128, 198, 0.62) 48%, rgba(8, 72, 128, 0.88) 100%)',
+                  boxShadow:
+                    'inset 0 1.5px 1px rgba(255, 255, 255, 0.65), inset 0 -2px 6px rgba(56, 189, 248, 0.5), 0 8px 24px rgba(14, 165, 233, 0.32)'
+                }}
+                className="w-full h-12 rounded-full border border-sky-200/45 text-white text-[15px] font-medium flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+              >
+                <Smartphone size={16} />
+                <span>Download APK</span>
+              </a>
+            </div>
+
+            {/* Horizontal Preview Screenshots Carousel */}
+            <div className="mt-6 -mx-5 px-5 flex gap-3 overflow-x-auto no-scrollbar pb-2">
+              {previewScreenshots.map((shot) => (
+                <button
+                  key={shot.src}
+                  type="button"
+                  onClick={() => setActivePreviewImg(shot.src)}
+                  className="w-[146px] flex-shrink-0 rounded-[14px] overflow-hidden border border-white/10 bg-[#1a1a1a] shadow-lg active:scale-[0.97] transition-transform cursor-pointer"
+                >
+                  <img
+                    src={shot.src}
+                    alt={shot.alt}
+                    className="w-full h-[310px] object-cover object-top block"
+                    loading="eager"
+                  />
+                </button>
+              ))}
+            </div>
+
+            {/* About this app */}
+            <div className="mt-7">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[19px] font-semibold text-white tracking-tight">
+                  About this app
+                </h2>
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-white/75">
+                  <ArrowRight size={20} />
+                </div>
+              </div>
+              <p className="mt-2.5 text-[14px] leading-relaxed text-[#b3b3b3]">
+                Stream millions of official studio tracks with synced lyrics, instant playlist imports from Spotify &amp; YouTube Music, and smooth background playback.
+              </p>
+
+              {/* Category Pill Tags */}
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                {['Streaming', 'Synced Lyrics', 'Offline Mode'].map(
+                  (tag) => (
+                    <span
+                      key={tag}
+                      className="px-3.5 py-1.5 rounded-[8px] border border-white/25 text-[13px] font-medium text-white/90"
+                    >
+                      {tag}
+                    </span>
+                  )
+                )}
+              </div>
+            </div>
+
+            {/* Tap-to-zoom screenshot modal */}
+            {activePreviewImg && (
+              <div
+                onClick={() => setActivePreviewImg(null)}
+                className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActivePreviewImg(null)}
+                  className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center"
+                  aria-label="Close preview"
+                >
+                  <X size={20} />
+                </button>
+                <img
+                  src={activePreviewImg}
+                  alt="App Preview"
+                  className="max-h-[86vh] w-auto rounded-2xl border border-white/15 shadow-2xl"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* DESKTOP VIEW (hidden md:block): Unchanged */}
+          <div
+            className="hidden md:block relative min-h-[100dvh] w-full overflow-x-hidden text-white font-sans antialiased"
+            style={{
+              background:
+                'radial-gradient(90% 55% at 50% -10%, rgba(30, 215, 96, 0.18), transparent 65%), linear-gradient(180deg, #071911 0%, #050a08 38%, #000000 100%)'
+            }}
+          >
           {/* FLOATING GLASS HEADER */}
           <header className="sticky top-0 z-40 w-full border-b border-white/[0.06] bg-black/45 backdrop-blur-xl">
             <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
@@ -327,6 +479,7 @@ export const LandingPage: React.FC = () => {
             </div>
           </footer>
         </div>
+        </>
       )}
 
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
