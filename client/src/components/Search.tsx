@@ -197,6 +197,31 @@ export const Search: React.FC<SearchProps> = ({
     }, 2800);
   };
 
+  const VERSION_TAGS = ['remix', 'slowed', 'reverb', 'lofi', 'lo-fi', 'acoustic', 'live', 'instrumental', 'sped up', '8d', 'unplugged', 'cover', 'mashup', 'karaoke', 'nightcore', 'extended'];
+
+  const dedupeSearchSongs = (songs: Song[]): Song[] => {
+    const seen = new Set<string>();
+    const out: Song[] = [];
+    for (const s of songs || []) {
+      if (!s || !s.videoId) continue;
+      const rawTitle = (s.name || '').toLowerCase();
+      const artistRaw = (typeof s.artist === 'string' ? s.artist : s.artist?.name || s.artists?.[0]?.name || '').toLowerCase();
+      const baseTitle = rawTitle
+        .replace(/\(.*?\)|\[.*?\]/g, ' ')
+        .replace(/\bofficial\b|\baudio\b|\bvideo\b|\blyrics?\b|\bhd\b|\b4k\b/g, ' ')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const baseArtist = artistRaw.split(',')[0].replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const versionKey = VERSION_TAGS.filter((t) => rawTitle.includes(t)).sort().join('+');
+      const key = `${baseTitle}::${baseArtist}::${versionKey}`;
+      if (baseTitle && seen.has(key)) continue;
+      if (baseTitle) seen.add(key);
+      out.push(s);
+    }
+    return out;
+  };
+
   // Live search: exact results as the user types (debounced, latest-request-wins)
   const liveSearchSeqRef = useRef(0);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -248,7 +273,7 @@ export const Search: React.FC<SearchProps> = ({
         });
         const data = await res.json();
         if (seq !== liveSearchSeqRef.current) return;
-        const songs = data?.songs || [];
+        const songs = dedupeSearchSongs(data?.songs || []);
         const playlists = data?.playlists || [];
         searchCacheRef.current.set(cacheKey, { songs, playlists });
         setResults(songs);
@@ -359,7 +384,7 @@ export const Search: React.FC<SearchProps> = ({
       const data = await res.json();
       if (seq !== liveSearchSeqRef.current) return;
       if (data) {
-        const songs = data.songs || [];
+        const songs = dedupeSearchSongs(data.songs || []);
         const playlists = data.playlists || [];
         searchCacheRef.current.set(cacheKey, { songs, playlists });
         setResults(songs);
