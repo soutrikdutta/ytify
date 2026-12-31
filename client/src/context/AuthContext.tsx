@@ -278,23 +278,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {}
   }, []);
 
+  const logVisitThrottled = (profile: UserProfile) => {
+    const cleanEmail = (profile.email || '').toLowerCase().trim();
+    if (!cleanEmail || profile.isGuest) return;
+    try {
+      const key = `ytify_last_visit_log_${cleanEmail}`;
+      const last = Number(localStorage.getItem(key) || 0);
+      if (Date.now() - last < 15 * 60 * 1000) return; // Once every 15 min per account
+      localStorage.setItem(key, String(Date.now()));
+      fetch(apiUrl('/api/users'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          uid: profile.uid,
+          name: profile.name,
+          email: profile.email,
+          photoURL: profile.photoURL
+        })
+      }).catch(() => {});
+    } catch {}
+  };
+
+  // Write ONLY to the single canonical Firestore document (cuts write quota by ~3-4x)
   const syncWriteToLinkedDocs = (updated: UserData, targetUser: UserProfile | null) => {
     if (!targetUser || targetUser.isGuest) return;
     const targetEmail = (targetUser.email || '').toLowerCase().trim();
     const canonicalId = getCanonicalAccountDocId(targetEmail, targetUser.uid);
-    const ids = Array.from(new Set([canonicalId, targetUser.uid, ...linkedDocIdsRef.current])).filter(Boolean);
-    for (const docId of ids) {
-      setDoc(doc(db, 'users', docId), updated).catch((err) => {
-        console.warn('Firestore write sync error:', err);
-      });
-    }
+    if (!canonicalId) return;
+    setDoc(doc(db, 'users', canonicalId), updated).catch((err) => {
+      console.warn('Firestore write sync error:', err);
+    });
   };
 
-  // Discover all UIDs associated with the same Google email (Mobile OAuth ID + Desktop Firebase UID)
-  // and unify their Firestore documents so Mobile and Desktop always show identical data & homepage.
+  // Discover all UIDs associated with the same Google email once per browser session,
+  // then use only the single canonical doc (`users/{canonicalId}`) for all reads & writes.
   const unifyCrossDeviceAccountData = async (profile: UserProfile, initialLocal?: UserData) => {
     const cleanEmail = (profile.email || '').toLowerCase().trim();
     const canonicalId = getCanonicalAccountDocId(cleanEmail, profile.uid);
+    const mergedFlagKey = `ytify_merged_${canonicalId}`;
+    try {
+      if (sessionStorage.getItem(mergedFlagKey) === '1') {
+        linkedDocIdsRef.current = [canonicalId];
+        return canonicalId;
+      }
+      sessionStorage.setItem(mergedFlagKey, '1');
+    } catch {}
+
     const candidateIds = new Set<string>([canonicalId, profile.uid]);
     if (cleanEmail && cleanEmail.includes('@')) {
       candidateIds.add('goog_' + cleanEmail.replace(/[@.]/g, '_'));
@@ -310,7 +339,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const allIds = Array.from(candidateIds).filter(Boolean);
-    linkedDocIdsRef.current = allIds;
+    linkedDocIdsRef.current = [canonicalId];
 
     const perm = cleanEmail ? Number(localStorage.getItem(`ytify_permanent_premium_${cleanEmail}`) || 0) : 0;
     try {
@@ -322,7 +351,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .map((s) => s.data() as Partial<UserData>);
 
       if (remoteDocs.length > 0) {
-        // Put canonical doc first so explicit deletions/updates on canonical doc take priority for ordering
         const canonicalIdx = allIds.indexOf(canonicalId);
         const canonicalSnap = canonicalIdx >= 0 ? snaps[canonicalIdx] : null;
         const orderedRecords: Array<Partial<UserData>> = [];
@@ -341,9 +369,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             localStorage.setItem(`ytify_permanent_premium_${cleanEmail}`, String(merged.premiumExpiresAt));
           }
         }
-        // Write unified data to canonical doc & linked UIDs if any doc was out of sync
-        for (const id of allIds) {
-          setDoc(doc(db, 'users', id), merged, { merge: true }).catch(() => {});
+        // Only write to the single canonical doc when multiple docs had to be merged
+        if (remoteDocs.length > 1 || !(canonicalSnap && canonicalSnap.exists())) {
+          setDoc(doc(db, 'users', canonicalId), merged, { merge: true }).catch(() => {});
         }
         return canonicalId;
       } else if (initialLocal) {
@@ -389,14 +417,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(profile);
         localStorage.setItem('ytify_current_user', JSON.stringify(profile));
 
-        // Sync with users database
-        try {
-          fetch(apiUrl('/api/users'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(profile)
-          }).catch(() => {});
-        } catch {}
+        // Log visit at most once every 15 minutes per account
+        logVisitThrottled(profile);
 
         // Load existing cache immediately (preserving premium and liked songs)
         const cachedByUid = localStorage.getItem(`ytify_data_${profile.uid}`);
@@ -475,19 +497,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(profile);
         localStorage.setItem('ytify_current_user', JSON.stringify(profile));
 
-        // Automatically log visit to sync with Google Docs & Firestore directory
-        try {
-          fetch(apiUrl('/api/users'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              uid: profile.uid,
-              name: profile.name,
-              email: profile.email,
-              photoURL: profile.photoURL
-            })
-          }).catch(() => {});
-        } catch {}
+        // Log visit at most once every 15 minutes per account
+        logVisitThrottled(profile);
 
         // 1. Immediately switch to this specific account's cache for 0ms startup
         const cleanEmail = (currentUser.email || '').toLowerCase().trim();
@@ -597,19 +608,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(profile);
         localStorage.setItem('ytify_current_user', JSON.stringify(profile));
 
-        // Automatically log visit to sync with Google Docs & Firestore directory
-        try {
-          fetch(apiUrl('/api/users'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              uid: profile.uid,
-              name: profile.name,
-              email: profile.email,
-              photoURL: profile.photoURL
-            })
-          }).catch(() => {});
-        } catch {}
+        // Log visit at most once every 15 minutes per account
+        logVisitThrottled(profile);
       }
     } catch (err: any) {
       console.warn('Google Sign-In Popup notice:', err);

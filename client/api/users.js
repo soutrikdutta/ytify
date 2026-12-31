@@ -2,8 +2,10 @@
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "AIzaSyCnjYRViNVoiSOzl682ISJXb8G2hBddkvc";
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "ytify-c18ed";
 
-// Resilient memory cache to preserve users even during Firestore quota limits
+// Resilient memory cache to preserve users & slash Firestore reads (10 min TTL)
 let memoryUserCache = [];
+let memoryUserCacheAt = 0;
+const USERS_CACHE_TTL_MS = 10 * 60 * 1000;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -82,7 +84,17 @@ export default async function handler(req, res) {
     }
   }
 
-  // --- GET: RETRIEVE ALL REGISTERED & ACTIVE USERS ---
+  // --- GET: RETRIEVE ALL REGISTERED & ACTIVE USERS (Cached for 10 min) ---
+  if (memoryUserCache.length > 0 && Date.now() - memoryUserCacheAt < USERS_CACHE_TTL_MS) {
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    return res.status(200).json({
+      success: true,
+      count: memoryUserCache.length,
+      users: memoryUserCache,
+      cached: true
+    });
+  }
+
   try {
     const userMap = new Map();
 
@@ -197,10 +209,12 @@ export default async function handler(req, res) {
     let users = Array.from(userMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     if (users.length > 0) {
       memoryUserCache = users;
+      memoryUserCacheAt = Date.now();
     } else if (memoryUserCache.length > 0) {
       users = memoryUserCache;
     }
 
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return res.status(200).json({
       success: true,
       count: users.length,
