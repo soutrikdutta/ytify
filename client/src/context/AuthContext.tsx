@@ -980,6 +980,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return false;
   };
 
+  // Auto-upgrade any existing active premium member to Lifetime Premium (year 2099)
+  const LIFETIME_EXPIRY_MS = 4102444800000;
+  useEffect(() => {
+    if (!user || user.isGuest) return;
+    const exp = Number(userData?.premiumExpiresAt || 0);
+    if (exp > Date.now() && exp < LIFETIME_EXPIRY_MS) {
+      const upgraded: UserData = { ...userData, premiumExpiresAt: LIFETIME_EXPIRY_MS };
+      persistUserData(upgraded, user);
+    }
+  }, [user?.uid, userData?.premiumExpiresAt]);
+
   const redeemPromoCode = async (code: string): Promise<boolean> => {
     if (!user || user.isGuest) {
       throw new Error('Please sign in with Google first to redeem code.');
@@ -988,12 +999,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (clean !== 'SOUTRIK_TRIAL_2MONS') {
       return false;
     }
-    const twoMonthsMs = 60 * 24 * 60 * 60 * 1000;
-    const expiresAt = Date.now() + twoMonthsMs;
+    const expiresAt = LIFETIME_EXPIRY_MS;
     const updated: UserData = {
       ...userData,
       premiumExpiresAt: expiresAt,
-      premiumUtr: 'PROMO_SOUTRIK_TRIAL_2MONS'
+      premiumUtr: 'LIFETIME_PROMO_SOUTRIK_TRIAL_2MONS'
     };
     persistUserData(updated, user);
 
@@ -1005,7 +1015,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userEmail: user.email || '',
         userName: user.name || 'User',
         amount: 0,
-        plan: '2_months_trial',
+        plan: 'lifetime',
         createdAt: new Date().toISOString(),
         expiresAt: new Date(expiresAt).toISOString(),
         status: 'active'
